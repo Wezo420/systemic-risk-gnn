@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+venv/
+data_cache/
+checkpoints/
+outputs/
+*.pt
+*.npz
+.DS_Store

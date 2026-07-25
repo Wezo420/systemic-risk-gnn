@@ -49,6 +49,15 @@ class CausalEdge:
     stability: float        # fraction of rolling windows in which this edge was significant
 
 
+@dataclass
+class DynamicPeriod:
+    """One period's causal graph in dynamic (per-window) discovery mode."""
+    period_start: int           # absolute day index, inclusive
+    period_end: int             # absolute day index, exclusive
+    adjacency: np.ndarray        # [N, N] binary adjacency for this period
+    edges: List[CausalEdge]       # diagnostic detail for this period's edges
+
+
 class GrangerCausalityDiscovery:
     """
     Runs rolling-window, pairwise Granger causality tests over a chosen
@@ -127,6 +136,56 @@ class GrangerCausalityDiscovery:
             if adjacency[i, j] == 1
         ]
         return adjacency, edges
+
+    def discover_dynamic(
+        self, series: np.ndarray, window: int, recompute_stride_days: int
+    ) -> List["DynamicPeriod"]:
+        """
+        Produces a SEQUENCE of causal graphs instead of one static graph
+        for the whole series -- this is what makes the graph the GAT
+        operates on genuinely dynamic across time, not just the
+        attention weights layered on top of a fixed skeleton.
+
+        Each period [period_start, period_end) is assigned the graph
+        discovered from the `window` days immediately BEFORE
+        period_start (a trailing/backward-looking lookback). This is
+        deliberately causal in the plain-English sense too: the graph
+        used to score day T never depends on anything after T, so this
+        is safe to use unchanged at evaluation/deployment time, not just
+        during training -- a real deployed system would recompute its
+        causal skeleton on a rolling basis exactly this way.
+
+        Parameters
+        ----------
+        series : np.ndarray, shape [N, T]
+            Same scalar per-node signal as `discover()` (CDS spread by
+            convention).
+        window : int
+            Trailing lookback (days) used for each period's graph,
+            passed through to `discover()`.
+        recompute_stride_days : int
+            How many days each graph stays in effect before the next
+            recomputation.
+
+        Returns
+        -------
+        List[DynamicPeriod], each holding the [period_start, period_end)
+        day range and that period's (adjacency, edges).
+        """
+        n, t = series.shape
+        periods: List[DynamicPeriod] = []
+        period_start = window  # need at least one full lookback before the first graph
+        while period_start < t:
+            period_end = min(period_start + recompute_stride_days, t)
+            lookback = series[:, max(0, period_start - window):period_start]
+            sub_stride = max(lookback.shape[1] // 3, 10)
+            adjacency, edges = self.discover(lookback, window=lookback.shape[1], stride=sub_stride)
+            periods.append(DynamicPeriod(
+                period_start=period_start, period_end=period_end,
+                adjacency=adjacency, edges=edges,
+            ))
+            period_start = period_end
+        return periods
 
     # ------------------------------------------------------------------ #
     def _pairwise_test(self, x_causing: np.ndarray, y_caused: np.ndarray) -> Tuple[bool, int, float]:

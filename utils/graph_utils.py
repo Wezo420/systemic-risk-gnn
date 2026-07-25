@@ -5,26 +5,33 @@ Bridges the numpy feature windows produced by `data/feature_pyramid.py`
 and the Granger-causal adjacency from `utils/causal_discovery.py` into
 PyTorch Geometric `Data` objects consumed by `models/gat_gru.py`.
 
-A "temporal graph snapshot" here means: one fixed causal skeleton
-(edge_index) shared across the whole training run (recomputed
-periodically offline, not per-batch -- Granger testing is too
-expensive to run inside the training loop), paired with a per-window
-sequence of node features that changes every timestep. This matches
-the architecture: causal discovery defines WHERE information can flow,
+Two modes:
+  * STATIC (the original default): one fixed causal skeleton
+    (edge_index) shared across every window in a fold.
+  * DYNAMIC (`build_dynamic_edge_indices` / `edge_index_for_day`): a
+    SEQUENCE of causal skeletons, one per period, each computed from
+    only the trailing history available as of that period -- so the
+    graph a given window sees genuinely changes over time, not just
+    the GAT's attention weights layered on top of a fixed graph.
+    `GraphSnapshot.edge_index` is already a per-snapshot field, so no
+    model changes are needed to support this: `models/gat_gru.py`
+    already takes edge_index as a per-call argument.
+
+Either way, causal discovery defines WHERE information can flow,
 GAT+GRU learn WHEN and HOW STRONGLY it does.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import networkx as nx
 import numpy as np
 import torch
 from torch_geometric.data import Data
 
-from utils.causal_discovery import adjacency_to_edge_index
+from utils.causal_discovery import adjacency_to_edge_index, DynamicPeriod
 
 
 @dataclass
@@ -44,6 +51,38 @@ class GraphSnapshot:
 def build_edge_index(adjacency: np.ndarray, device: str = "cpu") -> torch.Tensor:
     edge_index_np = adjacency_to_edge_index(adjacency)
     return torch.tensor(edge_index_np, dtype=torch.long, device=device)
+
+
+def build_dynamic_edge_indices(periods: List[DynamicPeriod], device: str = "cpu") -> List[Tuple[int, int, torch.Tensor]]:
+    """
+    Converts a list of `DynamicPeriod` (from
+    `GrangerCausalityDiscovery.discover_dynamic`) into a list of
+    (period_start, period_end, edge_index) ready to assign per-window.
+    Self-loops are added to every period's graph for the same reason as
+    the static path (see `ensure_self_loops`): a node's own trailing
+    state is always relevant to its own forward prediction, even in
+    periods where it has no significant causal parents.
+    """
+    out = []
+    for p in periods:
+        adjacency = ensure_self_loops(p.adjacency)
+        out.append((p.period_start, p.period_end, build_edge_index(adjacency, device=device)))
+    return out
+
+
+def edge_index_for_day(day_idx: int, dynamic_edges: List[Tuple[int, int, torch.Tensor]]) -> torch.Tensor:
+    """
+    Looks up which period's graph is in effect for a given absolute day
+    index. Falls back to the most recently computed graph for any day
+    past the last period (e.g. the final few days of a series that
+    don't fill out a whole recompute_stride), which mirrors how a real
+    deployed system would keep using its last-computed graph until the
+    next scheduled recomputation.
+    """
+    for start, end, edge_index in dynamic_edges:
+        if start <= day_idx < end:
+            return edge_index
+    return dynamic_edges[-1][2]
 
 
 def ensure_self_loops(adjacency: np.ndarray) -> np.ndarray:
@@ -86,6 +125,35 @@ def windows_to_snapshots(
         y = torch.tensor(y_windows[w], dtype=torch.float32, device=device)
         snapshots.append(GraphSnapshot(
             x_seq=x_seq, edge_index=edge_index, y=y, end_date_idx=int(end_indices[w]),
+        ))
+    return snapshots
+
+
+def windows_to_dynamic_snapshots(
+    x_windows: np.ndarray,
+    y_windows: np.ndarray,
+    end_indices: np.ndarray,
+    dynamic_edges: List[Tuple[int, int, torch.Tensor]],
+    device: str = "cpu",
+) -> List[GraphSnapshot]:
+    """
+    Same as `windows_to_snapshots`, except each window is assigned
+    WHICHEVER period's causal graph was in effect as of that window's
+    end date (via `edge_index_for_day`), rather than one shared graph
+    for every window. This is the function that actually makes the
+    graph "dynamic, per-window" rather than dynamic-only-in-attention:
+    two windows ending a year apart can, and typically will, carry
+    genuinely different edge_index tensors into the GAT.
+    """
+    num_windows = x_windows.shape[0]
+    snapshots = []
+    for w in range(num_windows):
+        x_seq = torch.tensor(x_windows[w], dtype=torch.float32, device=device).permute(1, 0, 2)
+        y = torch.tensor(y_windows[w], dtype=torch.float32, device=device)
+        end_day = int(end_indices[w])
+        edge_index = edge_index_for_day(end_day, dynamic_edges)
+        snapshots.append(GraphSnapshot(
+            x_seq=x_seq, edge_index=edge_index, y=y, end_date_idx=end_day,
         ))
     return snapshots
 

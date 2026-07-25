@@ -52,10 +52,52 @@ class DataConfig:
     # recomputed more frequently than the GNN retrains.
     causal_window: int = 120
 
+    # Minimum total synthetic panel length (trading days). Bumped up from
+    # an earlier 750-day default: with rare, temporally-clustered crisis
+    # events, a short panel has a real chance that an entire chronological
+    # val/test slice (or even a whole walk-forward fold) lands in a calm
+    # period with zero positive labels, which makes AUROC/AUPRC undefined
+    # for that slice. ~12 trading years gives enough length that this
+    # becomes very unlikely regardless of random seed.
+    min_total_days: int = 3000
+
+    # Idiosyncratic (bank-specific) risk component, mixed in ADDITIVELY
+    # with the shared systemic stress factor when generating both the
+    # features and the labels. Without this, every node's "true risk"
+    # is just a scaled copy of the same shared series, which (a) makes
+    # institution-level prediction a trivial/degenerate problem no
+    # matter how good the GNN is, and (b) is why the identical-labels
+    # bug happened in the first place -- scaling a shared series by a
+    # positive per-node constant does not change WHICH days cross a
+    # per-node quantile of that same series. Idiosyncratic risk is what
+    # makes "this specific bank is fragile" a meaningfully different
+    # question from "the whole system is stressed today".
+    idiosyncratic_weight: float = 0.8
+
+    # Number of INITIAL days used purely to calibrate each node's fixed
+    # distress threshold (a burn-in/"regulator calibrates the trigger
+    # level once, then applies it going forward" period). The threshold
+    # is computed ONLY from this window and then applied as a fixed
+    # constant across the entire series, including the calibration
+    # period itself. This avoids the lookahead bug where a whole-series
+    # quantile threshold "knows" about calm periods that, from an
+    # earlier point in time, hadn't happened yet.
+    distress_calibration_days: int = 500
+    distress_quantile: float = 0.88
+
     # Fraction of the timeline held out for validation / test, walked
     # forward chronologically (never shuffled -- this is time series).
     val_fraction: float = 0.15
     test_fraction: float = 0.15
+
+    # Number of walk-forward (expanding-window) cross-validation folds
+    # used by train.py's --walk-forward mode. Each fold trains on all
+    # data strictly before the fold's evaluation window and evaluates
+    # on the next chronological chunk, which is the standard way to get
+    # a defensible AUC estimate on rare, clustered financial events
+    # rather than relying on a single chronological split that may or
+    # may not happen to contain enough positive examples.
+    n_cv_folds: int = 4
 
     # Random seed for synthetic data generation / reproducibility.
     seed: int = 42
@@ -143,6 +185,14 @@ class CausalConfig:
     # signal in hundreds of weak causal parents (keeps attention
     # interpretable and compute tractable).
     max_causal_parents: int = 12
+    # How often (in trading days) the causal skeleton is fully
+    # recomputed in DYNAMIC graph mode (see GrangerCausalityDiscovery.
+    # discover_dynamic and train.py's --dynamic-graph). Each period's
+    # graph is built ONLY from the `causal_window` days trailing that
+    # period's start, so recomputing periodically makes the graph the
+    # model sees at day T reflect the actually-observed lead-lag
+    # structure as of T, not a single skeleton frozen for the whole run.
+    dynamic_recompute_stride_days: int = 60
 
 
 # --------------------------------------------------------------------------- #
@@ -167,11 +217,24 @@ class ModelConfig:
 @dataclass
 class TrainConfig:
     epochs: int = 100
-    batch_size: int = 1               # one temporal graph "episode" per step
-    learning_rate: float = 1e-3
+    # Number of graph-snapshot windows accumulated into one optimizer
+    # step. The model architecturally processes one window (one full
+    # temporal graph) per forward pass, but averaging the loss over
+    # `windows_per_step` windows before calling optimizer.step() gives a
+    # much lower-variance gradient estimate than pure window-by-window
+    # SGD (batch_size=1), which is what caused the earlier run's
+    # non-decreasing, oscillating training loss.
+    windows_per_step: int = 8
+    learning_rate: float = 5e-4
     weight_decay: float = 5e-4
     grad_clip_norm: float = 1.0
     early_stopping_patience: int = 10
+    # ReduceLROnPlateau: halves the learning rate whenever validation
+    # loss stops improving for this many epochs, which helps the model
+    # settle rather than continuing to oscillate at a fixed step size
+    # once it's near a local optimum.
+    lr_scheduler_patience: int = 5
+    lr_scheduler_factor: float = 0.5
     # Crises are rare events -> severe class imbalance. This is the
     # positive-class weight for the BCE loss (computed dynamically from
     # the training set in train.py, but capped here as a safety bound).

@@ -93,15 +93,17 @@ class SyntheticMarketDataProvider(MarketDataProvider):
         cfg = self.cfg
         n = len(cfg.tickers)
         # Total days needed = warm-up for causal window + sequence length
-        # + enough test period to be meaningful.
-        total_days = max(750, cfg.causal_window + cfg.sequence_length + 250)
+        # + enough history that a chronological val/test slice (or a
+        # walk-forward fold) is very unlikely to land entirely in a calm
+        # period with zero crisis labels.
+        total_days = max(cfg.min_total_days, cfg.causal_window + cfg.sequence_length + 250)
         dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=total_days)
         t = total_days
 
         # --- Latent systemic stress factor (shared, mean-reverting + jumps) ---
         stress = self._simulate_stress_factor(t)
 
-        # --- Per-bank fragility loadings (how exposed each bank is to stress) ---
+        # --- Per-bank fragility loadings (how exposed each bank is to SYSTEMIC stress) ---
         # A handful of "money-center" banks (first 5 tickers by convention)
         # are both more exposed AND propagate stress outward with a lag,
         # which is the causal structure we want the graph to recover.
@@ -109,22 +111,66 @@ class SyntheticMarketDataProvider(MarketDataProvider):
         fragility[:5] *= 1.3  # money-center banks: higher systemic exposure
         propagation_lag = self.rng.integers(1, 4, size=n)  # 1-3 day lag
 
+        # --- Per-bank IDIOSYNCRATIC risk factor (independent AR(1) process per node) ---
+        # This is what makes "which specific bank is fragile" a real,
+        # learnable, node-differentiated question rather than a rescaled
+        # copy of one shared series. A bank's own idiosyncratic risk
+        # driver stands in for things a systemic factor alone can't
+        # explain: a concentrated deposit base, an idiosyncratic asset-
+        # liability mismatch, a bad loan book, and so on.
+        idiosyncratic = self._simulate_idiosyncratic_factors(n, t)
+
+        # --- Combined per-node "true risk" driver: systemic + idiosyncratic ---
+        # Both components are clipped to be non-negative before combining
+        # (risk drivers, not signed returns) and idiosyncratic risk is
+        # down-weighted relative to systemic risk via `idiosyncratic_weight`
+        # since real contagion research finds systemic co-movement
+        # typically dominates in genuine crisis episodes, with
+        # idiosyncratic weakness acting as an amplifier/differentiator
+        # rather than the primary driver.
+        node_risk = (
+            fragility[:, None] * np.clip(stress, 0, None)[None, :]
+            + self.cfg.idiosyncratic_weight * np.clip(idiosyncratic, 0, None)
+        )  # [N, T]
+
         # --- Traditional layer: regulatory ratios ---
-        traditional = self._simulate_traditional(n, t, stress, fragility)
+        traditional = self._simulate_traditional(n, t, node_risk)
 
         # --- Market layer: CDS, vol, credit spreads ---
-        market = self._simulate_market(n, t, stress, fragility, propagation_lag)
+        market = self._simulate_market(n, t, node_risk, propagation_lag)
 
         # --- Macro layer: system-wide indicators (same for every node) ---
+        # Deliberately driven by the SHARED stress factor only (not
+        # node_risk) -- macro indicators are by definition system-wide,
+        # they should not carry any single bank's idiosyncratic signature.
         macro = self._simulate_macro(t, stress)
 
-        # --- Labels: forward-looking distress flag ---
-        labels = self._simulate_labels(n, t, stress, fragility)
+        # --- Labels: forward-looking, per-node distress flag ---
+        labels = self._simulate_labels(n, t, node_risk)
 
         return RawPanel(
             tickers=cfg.tickers, dates=dates,
             traditional=traditional, market=market, macro=macro, labels=labels,
         )
+
+    # ------------------------------------------------------------------ #
+    def _simulate_idiosyncratic_factors(self, n: int, t: int) -> np.ndarray:
+        """
+        Independent, per-node mean-reverting AR(1) process (no jumps,
+        unlike the shared systemic factor) representing bank-specific
+        weakness that is NOT explained by system-wide stress. Kept
+        simpler (no jump component) than the systemic factor because
+        idiosyncratic weakness in reality tends to build up gradually
+        (a slowly-souring loan book, a slowly-concentrating deposit
+        base) rather than jumping discontinuously the way a market-wide
+        liquidity shock does.
+        """
+        idio = np.zeros((n, t))
+        theta, sigma = 0.02, 0.20
+        for i in range(n):
+            for ti in range(1, t):
+                idio[i, ti] = idio[i, ti - 1] + theta * (0.0 - idio[i, ti - 1]) + self.rng.normal(0, sigma)
+        return idio
 
     # ------------------------------------------------------------------ #
     def _simulate_stress_factor(self, t: int) -> np.ndarray:
@@ -146,13 +192,18 @@ class SyntheticMarketDataProvider(MarketDataProvider):
             stress[i] = stress[i - 1] + theta * (mu - stress[i - 1]) + shock + jump
         return stress
 
-    def _simulate_traditional(self, n, t, stress, fragility) -> np.ndarray:
+    def _simulate_traditional(self, n, t, node_risk) -> np.ndarray:
         """
         Columns: [CET1_ratio, leverage_ratio, LCR, NSFR, ROA, NPL_ratio]
         Traditional ratios move slowly (quarterly reporting in reality);
         we simulate them at daily granularity but with strong
-        autocorrelation and only a soft, delayed response to stress
+        autocorrelation and only a soft, delayed response to risk
         (capital erosion lags market stress by design).
+
+        Driven by `node_risk` (systemic + idiosyncratic combined, already
+        fragility-weighted) rather than the raw shared stress factor, so
+        each institution's capital erosion trajectory reflects its own
+        risk profile, not a uniformly-rescaled copy of everyone else's.
         """
         f = self.feat_dims.traditional
         out = np.zeros((n, t, f))
@@ -161,31 +212,34 @@ class SyntheticMarketDataProvider(MarketDataProvider):
         for i in range(n):
             level = base.copy()
             for ti in range(t):
-                # slow erosion under sustained stress, scaled by fragility
-                drag = fragility[i] * max(stress[ti], 0) * 0.0015
+                # slow erosion under sustained node-level risk
+                drag = node_risk[i, ti] * 0.0015
                 level = level + self.rng.normal(0, vol) - np.array([drag, drag * 0.5, drag * 2, drag * 1.5, drag, -drag * 3])
                 level = np.clip(level, [0.04, 0.02, 0.5, 0.5, -0.02, 0.0], [0.25, 0.15, 2.5, 2.0, 0.03, 0.15])
                 out[i, ti] = level
         return out
 
-    def _simulate_market(self, n, t, stress, fragility, lag) -> np.ndarray:
+    def _simulate_market(self, n, t, node_risk, lag) -> np.ndarray:
         """
         Columns: [CDS_spread_bps, equity_implied_vol, credit_spread_bps,
                    daily_stock_return, bid_ask_spread_bps]
-        Market variables react FAST and with amplification to stress,
+        Market variables react FAST and with amplification to risk,
         which is why they carry most of the short-horizon predictive
-        signal for a 7-10 day-ahead model.
+        signal for a 7-10 day-ahead model. Driven by `node_risk`
+        (systemic + idiosyncratic) rather than raw shared stress, for
+        the same node-differentiation reason as the traditional layer.
         """
         f = self.feat_dims.market
         out = np.zeros((n, t, f))
         for i in range(n):
-            lagged_stress = np.roll(stress, lag[i])
-            lagged_stress[: lag[i]] = 0
-            cds = 60 + 220 * fragility[i] * np.clip(lagged_stress, 0, None) + self.rng.normal(0, 8, t)
-            vol = 15 + 25 * fragility[i] * np.clip(lagged_stress, 0, None) + self.rng.normal(0, 2, t)
-            credit_spread = 80 + 150 * fragility[i] * np.clip(lagged_stress, 0, None) + self.rng.normal(0, 10, t)
-            ret = -0.01 * fragility[i] * lagged_stress + self.rng.normal(0, 0.012, t)
-            bid_ask = 2 + 6 * fragility[i] * np.clip(lagged_stress, 0, None) + self.rng.normal(0, 0.5, t)
+            lagged_risk = np.roll(node_risk[i], lag[i])
+            lagged_risk[: lag[i]] = 0
+            lagged_risk = np.clip(lagged_risk, 0, None)
+            cds = 60 + 220 * lagged_risk + self.rng.normal(0, 8, t)
+            vol = 15 + 25 * lagged_risk + self.rng.normal(0, 2, t)
+            credit_spread = 80 + 150 * lagged_risk + self.rng.normal(0, 10, t)
+            ret = -0.01 * lagged_risk + self.rng.normal(0, 0.012, t)
+            bid_ask = 2 + 6 * lagged_risk + self.rng.normal(0, 0.5, t)
             out[i, :, 0] = np.clip(cds, 10, None)
             out[i, :, 1] = np.clip(vol, 5, None)
             out[i, :, 2] = np.clip(credit_spread, 20, None)
@@ -210,21 +264,37 @@ class SyntheticMarketDataProvider(MarketDataProvider):
         out[:, 0], out[:, 1], out[:, 2], out[:, 3] = vix, yc, ted, credit_gap
         return out
 
-    def _simulate_labels(self, n, t, stress, fragility) -> np.ndarray:
+    def _simulate_labels(self, n, t, node_risk) -> np.ndarray:
         """
         A node is labeled distressed at time `ti` if its *forward*
-        fragility-weighted stress (i.e. stress at ti + horizon_days)
-        crosses a high threshold. This bakes the prediction target
-        directly into "will this bank be in trouble H days from now",
-        matching the stated business goal.
+        risk driver (node_risk at ti + horizon_days) crosses a
+        threshold. This bakes the prediction target directly into
+        "will this bank be in trouble H days from now", matching the
+        stated business goal.
+
+        The threshold is calibrated ONLY on the first
+        `distress_calibration_days` of node_risk (a "regulator
+        calibrates the trigger level once, from historical experience,
+        then applies it going forward" burn-in period) and then held
+        FIXED across the entire series. This is important for two
+        reasons: (1) it avoids a lookahead bug where a whole-series
+        quantile threshold implicitly uses information from days that,
+        from an earlier point in time, hadn't happened yet, and (2) a
+        fixed threshold does not adapt to "the back half of the series
+        happened to be calm", which is what silently zeroed out the
+        positive class in val/test under the old whole-series-quantile
+        design. Because `node_risk` is now genuinely node-differentiated
+        (systemic + idiosyncratic, see `_simulate_idiosyncratic_factors`),
+        each institution also gets its OWN distinct set of distress days
+        rather than a rescaled copy of every other node's.
         """
         h = self.cfg.horizon_days
+        calib = min(self.cfg.distress_calibration_days, t // 2)
         labels = np.zeros((n, t), dtype=np.int64)
         for i in range(n):
-            node_stress = fragility[i] * np.clip(stress, 0, None)
-            threshold = np.quantile(node_stress, 0.93)  # top ~7% of stress days = "distress"
+            threshold = np.quantile(node_risk[i, :calib], self.cfg.distress_quantile)
             future = np.zeros(t)
-            future[: t - h] = node_stress[h:]
+            future[: t - h] = node_risk[i, h:]
             labels[i] = (future > threshold).astype(np.int64)
         return labels
 

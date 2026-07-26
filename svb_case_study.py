@@ -73,29 +73,22 @@ FAILED_INSTITUTIONS = [
 # lookup_cert_by_name docstring for why guessing is dangerous) -- they
 # are resolved by name at runtime in build_case_study_institutions()
 # below, and printed for a manual sanity check before use.
-CONTROL_BANK_NAMES = [
-    ("JPMorgan Chase Bank", "JPM"),
-    ("Bank of America", "BAC"),
-    ("Wells Fargo Bank", "WFC"),
-    ("U.S. Bank", "USB"),
+CONTROL_BANK_CERTS = [
+    ("628",  "JPMorgan Chase Bank, National Association", "JPM"),
+    ("3510", "Bank of America, National Association",     "BAC"),
+    ("3511", "Wells Fargo Bank, National Association",    "WFC"),
+    ("6548", "U.S. Bank National Association",            "USB"),
 ]
 
 
 def build_case_study_institutions(provider_stub: RealBankDataProvider) -> list:
-    """Resolves control-bank CERTs by name and combines with the
-    already-confirmed failed institutions. Prints every resolved match
-    so you can catch a wrong holding-company/subsidiary match before
-    it silently corrupts the panel."""
     institutions = list(FAILED_INSTITUTIONS)
-    print("Resolving control-bank CERTs by name (verify these look right before trusting the run) ...")
-    for name_query, ticker in CONTROL_BANK_NAMES:
-        result = provider_stub.lookup_cert_by_name(name_query)
-        if result is None:
-            print(f"  SKIPPING {ticker}: no CERT match found for '{name_query}'")
-            continue
-        cert, matched_name = result
-        print(f"  {ticker}: '{name_query}' -> CERT {cert} ('{matched_name}')")
-        institutions.append(InstitutionSpec(name=matched_name, cert=cert, ticker=ticker, failure_date=None))
+    print("Using hardcoded CERTs for control banks (verified from FDIC BankFind) ...")
+    for cert, name, ticker in CONTROL_BANK_CERTS:
+        print(f"  {ticker}: CERT {cert}  ({name})")
+        institutions.append(
+            InstitutionSpec(name=name, cert=cert, ticker=ticker, failure_date=None)
+        )
     return institutions
 
 

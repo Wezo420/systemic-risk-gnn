@@ -63,8 +63,26 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--epochs", type=int, default=CONFIG.train.epochs)
     p.add_argument("--lr", type=float, default=CONFIG.train.learning_rate)
     p.add_argument("--use-nlp", action="store_true",
-                    help="Run FinBERT + Groq extraction to populate the alt-data layer "
-                         "(requires GROQ_API_KEY and network access). Off by default.")
+                    help="Populate the alt-data layer from REAL sources: FinBERT sentiment over real "
+                         "news headlines (free, no key -- see data/news_headline_loader.py) and, if "
+                         "--use-10k is also passed, Groq extraction over real SEC 10-Ks. Requires "
+                         "network access; FinBERT alone needs no API key, --use-10k needs GROQ_API_KEY.")
+    p.add_argument("--use-10k", action="store_true",
+                    help="With --use-nlp: also fetch each ticker's most recent real 10-K from SEC EDGAR "
+                         "(free, no key -- data/edgar_loader.py) and run Groq extraction over its Item "
+                         "1A/Item 7 sections for the liquidity/capital-concern columns. Needs GROQ_API_KEY.")
+    p.add_argument("--news-fetch-stride-days", type=int, default=7,
+                    help="How often (trading days) to fetch a fresh batch of headlines per ticker before "
+                         "forward-filling the resulting sentiment score -- see "
+                         "data/news_headline_loader.py's module docstring for why this is a stride, not "
+                         "a daily fetch (API call volume across a multi-year panel).")
+    p.add_argument("--dynamic-universe", action="store_true",
+                    help="Resolve the bank universe from live FDIC BankFind data (top institutions by "
+                         "assets) instead of config.py's hardcoded DataConfig.tickers list -- see "
+                         "data/universe_loader.py. NOTE: the synthetic data provider still only "
+                         "recognizes tickers already in DataConfig.tickers's shape; this flag mainly "
+                         "matters for a real-data run (see svb_case_study.py), included here for "
+                         "discoverability and for --use-nlp's company-name resolution.")
     p.add_argument("--no-cache", action="store_true", help="Regenerate synthetic data instead of using the cache.")
     p.add_argument("--device", type=str, default=CONFIG.train.device)
     p.add_argument("--walk-forward", action="store_true",
@@ -80,29 +98,24 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def build_alt_nlp_layer(panel, cfg) -> np.ndarray:
+def build_alt_nlp_layer(panel, cfg, args) -> np.ndarray:
     """
-    Populates the alt-data (NLP) layer via FinBERT + Groq. Off by
-    default (see --use-nlp) because it makes real network calls and
-    requires a GROQ_API_KEY; when disabled, feature_pyramid.py falls
-    back to a zero-filled layer so the rest of the pipeline is still
-    fully exercised end-to-end.
+    Populates the alt-data (NLP) layer with REAL sources: FinBERT
+    sentiment over real headlines (data/news_headline_loader.py) and,
+    optionally, Groq extraction over real 10-Ks (data/edgar_loader.py).
+
+    Before this change, this function fed FinBERT a single hardcoded
+    placeholder sentence per ticker ("{ticker} maintains stable
+    financial position amid market conditions") regardless of whether
+    --use-nlp was set, which produced a constant, non-predictive
+    column rather than a real signal -- see data/alt_nlp_pipeline.py's
+    module docstring for the full explanation. This now delegates to
+    that single, correct implementation instead.
     """
-    from data.finbert_extractor import FinBERTSentimentExtractor
-
-    n, t = panel.traditional.shape[0], panel.traditional.shape[1]
-    alt = np.zeros((n, t, cfg.feature_dims.alt_nlp), dtype=np.float32)
-
-    extractor = FinBERTSentimentExtractor(cfg.finbert)
-    placeholder_headlines = {
-        ticker: [f"{ticker} maintains stable financial position amid market conditions"]
-        for ticker in panel.tickers
-    }
-    for i, ticker in enumerate(panel.tickers):
-        score = extractor.daily_aggregate(placeholder_headlines[ticker])
-        alt[i, :, 0] = score
-
-    return alt
+    from data.alt_nlp_pipeline import build_alt_nlp_layer as _build_real_alt_nlp
+    return _build_real_alt_nlp(
+        panel, cfg, use_news=True, use_10k=args.use_10k, news_fetch_every_n_days=args.news_fetch_stride_days,
+    )
 
 
 def compute_pos_weight(y_windows: np.ndarray, cap: float) -> torch.Tensor:
@@ -496,8 +509,9 @@ def main():
 
     alt_nlp = None
     if args.use_nlp:
-        print("[2/6] Building alt-data (NLP) layer via FinBERT/Groq ...")
-        alt_nlp = build_alt_nlp_layer(panel, CONFIG)
+        print("[2/6] Building alt-data (NLP) layer from REAL sources (headlines"
+              + (" + 10-Ks" if args.use_10k else "") + ") ...")
+        alt_nlp = build_alt_nlp_layer(panel, CONFIG, args)
     else:
         print("[2/6] Skipping live NLP extraction (--use-nlp not set); alt-data layer = zeros.")
 

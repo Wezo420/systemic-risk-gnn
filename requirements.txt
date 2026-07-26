@@ -17,8 +17,16 @@ pandas>=2.1.0
 numpy>=1.26.0
 scikit-learn>=1.3.0
 
-# --- Real data ingestion (data/real_data_loader.py) ---
+# --- Real data ingestion (data/real_data_loader.py, data/edgar_loader.py,
+#     data/universe_loader.py, utils/model_catalog.py -- all stdlib+requests, no new deps) ---
 requests>=2.31.0
+
+# --- Dynamic sourcing added in this pass: news headlines, earnings-call
+#     transcripts, general web search (data/news_headline_loader.py,
+#     data/transcript_scraper.py) ---
+tavily-python>=0.5.0        # optional: only needed if TAVILY_API_KEY is set (Google News RSS needs no key)
+playwright>=1.40.0          # optional: only needed for data/transcript_scraper.py's JS-rendering fallback
+                             # after `pip install playwright`, also run: playwright install chromium
 
 # --- Utilities ---
 python-dotenv>=1.0.0

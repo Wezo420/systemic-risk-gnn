@@ -141,6 +141,23 @@ class GroqConfig:
     model_ie: str = "openai/gpt-oss-120b"       # long-form information extraction
     model_xai: str = "openai/gpt-oss-120b"      # intelligence brief generation
 
+    # Fallback preference order if the primary model above has been
+    # deprecated by the time this runs -- see utils/model_catalog.py,
+    # which queries Groq's live /models catalog and picks the first
+    # ID from this list that's still actually available, instead of
+    # trusting a hardcoded string that (as this file's own history
+    # shows) silently goes stale. Kept as a plain list here, not a
+    # network call, so importing config.py never has a side effect.
+    model_fallback_chain: List[str] = field(default_factory=lambda: [
+        "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile",
+    ])
+    # When True, GroqFilingParser/GroqXAIAgent call utils.model_catalog
+    # .resolve_groq_model() once at construction time (a single,
+    # 6h-cached /models call) instead of using model_ie/model_xai
+    # unchecked. Set False to force the exact hardcoded strings above
+    # (e.g. for a reproducible experiment pinned to a specific model).
+    resolve_dynamic_models: bool = True
+
     temperature_ie: float = 0.0    # deterministic extraction, no creativity
     temperature_xai: float = 0.3   # a little latitude for readable prose
 

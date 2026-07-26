@@ -92,6 +92,14 @@ FDIC_FAILURES_CSV_URL = "https://www.fdic.gov/bank-failures/download-data.csv"
 FDIC_API_BASE = "https://banks.data.fdic.gov/api"
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 STOOQ_CSV_URL = "https://stooq.com/q/d/l/"
+# Confirmed live this session (via www.bis.org/statistics/full_data_sets.htm):
+# a free, no-key, quarterly-updated zipped CSV of the BIS's official
+# credit-to-GDP gap series -- this fills in the column the earlier
+# version of this file left as a documented zero placeholder ("no
+# simple no-key CSV form was found"). "Flat" format (one row per
+# country/period/value) is used because it's the simplest to filter
+# down to the US series without needing SDMX/multi-index CSV parsing.
+BIS_CREDIT_GAP_CSV_URL = "https://data.bis.org/static/bulk/WS_CREDIT_GAP_csv_flat.zip"
 
 # Substituted for the synthetic schema's Basel-III-named columns (see
 # module docstring): every entry here is computable from FDIC's
@@ -184,6 +192,9 @@ class RealBankDataProvider(MarketDataProvider):
             market=market,
             macro=macro,
             labels=labels,
+            traditional_columns=list(_TRADITIONAL_COLUMNS),
+            market_columns=["daily_return", "realized_vol_10d", "realized_vol_30d",
+                             "bid_ask_spread_proxy", "cds_spread_placeholder"],
         )
 
     # ------------------------------------------------------------------ #
@@ -377,12 +388,70 @@ class RealBankDataProvider(MarketDataProvider):
         dgs10 = self._fetch_fred_series(FRED_MACRO_SERIES["dgs10"]).reindex(dates, method="ffill")
         dgs2 = self._fetch_fred_series(FRED_MACRO_SERIES["dgs2"]).reindex(dates, method="ffill")
         credit_spread = self._fetch_fred_series(FRED_MACRO_SERIES["credit_spread"]).reindex(dates, method="ffill")
+        credit_gap = self._fetch_bis_credit_gap(dates)
 
         out[:, 0] = vix.bfill().fillna(0.0).to_numpy()
         out[:, 1] = (dgs10 - dgs2).bfill().fillna(0.0).to_numpy()
         out[:, 2] = credit_spread.bfill().fillna(0.0).to_numpy()
-        out[:, 3] = 0.0  # credit-to-GDP gap: no simple no-key CSV source found; see module docstring (TODO)
+        out[:, 3] = credit_gap
         return out
+
+    def _fetch_bis_credit_gap(self, dates: pd.DatetimeIndex) -> np.ndarray:
+        """
+        US credit-to-GDP gap, forward-filled onto the daily date grid
+        (the series itself is QUARTERLY, same forward-fill convention
+        as `_align_traditional`'s quarterly FDIC financials -- the
+        last-published gap value is the best available reading until
+        the next quarter's release updates it).
+
+        Column-name caveat: the exact column names in BIS's "flat" CSV
+        export (REF_AREA vs. reference_area, OBS_VALUE vs. value, etc.)
+        were NOT independently confirmed against the actual CSV content
+        in this session -- only the download URL itself was confirmed
+        live (see BIS_CREDIT_GAP_CSV_URL above, verified via
+        www.bis.org/statistics/full_data_sets.htm). This method
+        searches for plausible column names defensively and prints a
+        clear diagnostic if none match, rather than silently returning
+        zeros with no explanation. Run `python -m data.real_data_loader`
+        yourself and check the printed column names against what
+        actually comes back before trusting this for a real run.
+        """
+        try:
+            resp = self.session.get(BIS_CREDIT_GAP_CSV_URL, timeout=60)
+            resp.raise_for_status()
+            import zipfile
+            with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+                csv_name = next(n for n in zf.namelist() if n.lower().endswith(".csv"))
+                with zf.open(csv_name) as f:
+                    df = pd.read_csv(f)
+        except Exception as e:  # noqa: BLE001
+            print(f"    WARNING: BIS credit-to-GDP gap fetch/unzip failed: {e}; column stays 0. "
+                  f"Verify {BIS_CREDIT_GAP_CSV_URL} is still current.")
+            return np.zeros(len(dates))
+
+        df.columns = [c.strip() for c in df.columns]
+        area_col = next((c for c in df.columns if c.upper() in ("REF_AREA", "REFERENCE_AREA", "COUNTRY", "BORROWERS_CTY")), None)
+        value_col = next((c for c in df.columns if c.upper() in ("OBS_VALUE", "VALUE")), None)
+        time_col = next((c for c in df.columns if c.upper() in ("TIME_PERIOD", "PERIOD", "DATE")), None)
+
+        if not (area_col and value_col and time_col):
+            print(f"    WARNING: could not identify BIS CSV columns automatically (found columns: "
+                  f"{list(df.columns)[:15]}...); column stays 0. Inspect the CSV manually and update "
+                  f"the candidate names in _fetch_bis_credit_gap.")
+            return np.zeros(len(dates))
+
+        us_rows = df[df[area_col].astype(str).str.upper().isin(["US", "USA", "UNITED STATES"])]
+        if us_rows.empty:
+            print(f"    WARNING: no US rows found in BIS credit-gap CSV under column '{area_col}' "
+                  f"(sample values: {df[area_col].unique()[:10]}); column stays 0.")
+            return np.zeros(len(dates))
+
+        us_rows = us_rows.copy()
+        us_rows[time_col] = pd.PeriodIndex(us_rows[time_col].astype(str), freq="Q").to_timestamp()
+        series = us_rows.set_index(time_col)[value_col].sort_index()
+        series = pd.to_numeric(series, errors="coerce")
+        aligned = series.reindex(dates, method="ffill").bfill().fillna(0.0)
+        return aligned.to_numpy()
 
     # ------------------------------------------------------------------ #
     @staticmethod

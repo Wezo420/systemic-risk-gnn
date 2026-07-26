@@ -109,8 +109,9 @@ class FeaturePyramidBuilder:
         )
 
         feature_names = (
-            ["cet1_ratio", "leverage_ratio", "lcr", "nsfr", "roa", "npl_ratio"]
-            + ["cds_spread_bps", "equity_implied_vol", "credit_spread_bps", "daily_return", "bid_ask_spread_bps"]
+            (panel.traditional_columns or ["cet1_ratio", "leverage_ratio", "lcr", "nsfr", "roa", "npl_ratio"])
+            + (panel.market_columns or ["cds_spread_bps", "equity_implied_vol", "credit_spread_bps",
+                                         "daily_return", "bid_ask_spread_bps"])
             + ["vix", "yield_curve_10y2y", "ted_spread", "credit_to_gdp_gap"]
             + ["finbert_sentiment", "groq_liquidity_risk", "groq_capital_concern"]
         )

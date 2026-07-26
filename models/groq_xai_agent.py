@@ -37,6 +37,7 @@ from typing import List, Optional
 from groq import Groq
 
 from config import GroqConfig
+from utils.model_catalog import resolve_groq_model
 
 
 @dataclass
@@ -108,6 +109,9 @@ class GroqXAIAgent:
             )
         self.cfg = cfg
         self.client = Groq(api_key=cfg.api_key)
+        self.model_xai = cfg.model_xai
+        if cfg.resolve_dynamic_models:
+            self.model_xai = resolve_groq_model(cfg.api_key, [cfg.model_xai] + cfg.model_fallback_chain)
 
     def _build_user_prompt(self, brief_input: IntelligenceBriefInput) -> str:
         neighbor_lines = "\n".join(

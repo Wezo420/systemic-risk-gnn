@@ -34,6 +34,7 @@ from typing import Optional
 from groq import Groq
 
 from config import GroqConfig
+from utils.model_catalog import resolve_groq_model
 
 
 # --------------------------------------------------------------------------- #
@@ -59,16 +60,24 @@ class FilingRiskExtraction:
 
     def to_feature_vector(self) -> list:
         """
-        Collapses the structured extraction into the fixed-width
-        numeric slice used by the Feature Pyramid's alt-data layer.
-        Only a subset feeds the model directly; the rest (summary,
-        going_concern flag) is retained for the XAI module, which
-        needs the qualitative detail a raw float can't carry.
+        Collapses the structured extraction into the 2-wide numeric
+        slice this pillar actually owns in the Feature Pyramid's
+        alt-data layer: columns 1-2 ("groq_liquidity_risk",
+        "groq_capital_concern" -- see data/feature_pyramid.py's
+        feature_names). Column 0 of that layer ("finbert_sentiment")
+        belongs to FinBERTSentimentExtractor, not this class -- see
+        data/alt_nlp_pipeline.py, which assembles all three columns
+        from their correct respective sources. (Earlier versions of
+        this method returned 3 values including litigation_regulatory
+        _score, which silently landed in the finbert_sentiment column
+        whenever this vector was written starting at column 0 -- fixed
+        here; litigation_regulatory_score and going_concern_language
+        remain available on this dataclass for the XAI module, which
+        surfaces them qualitatively instead.)
         """
         return [
             self.liquidity_risk_score,
             self.capital_adequacy_concern_score,
-            self.litigation_regulatory_score,
         ]
 
 
@@ -105,6 +114,13 @@ class GroqFilingParser:
             )
         self.cfg = cfg
         self.client = Groq(api_key=cfg.api_key)
+        self.model_ie = cfg.model_ie
+        if cfg.resolve_dynamic_models:
+            # One cached, 6h-TTL /models call -- see utils/model_catalog.py.
+            # Falls back to cfg.model_ie unchanged if the check itself
+            # fails (no network, Groq outage), so this can never make
+            # extraction LESS reliable than the old hardcoded behavior.
+            self.model_ie = resolve_groq_model(cfg.api_key, [cfg.model_ie] + cfg.model_fallback_chain)
 
     # ------------------------------------------------------------------ #
     def _chunk_document(self, text: str) -> list:
@@ -135,7 +151,7 @@ class GroqFilingParser:
         for attempt in range(self.cfg.max_retries):
             try:
                 response = self.client.chat.completions.create(
-                    model=self.cfg.model_ie,
+                    model=self.model_ie,
                     messages=[
                         {"role": "system", "content": system},
                         {"role": "user", "content": prompt},

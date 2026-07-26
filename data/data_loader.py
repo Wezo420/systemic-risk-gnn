@@ -29,7 +29,7 @@ preceded by a build-up rather than an instant jump).
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 import numpy as np
@@ -48,6 +48,25 @@ class RawPanel:
     the feature pyramid, plus the binary crisis label per institution
     per day (1 if that institution enters distress within the
     forecasting horizon).
+
+    `traditional_columns`/`market_columns` name each column of the
+    corresponding array IN THE ORDER THE PROVIDER ACTUALLY PRODUCED
+    THEM. This matters because different providers use different
+    schemas -- SyntheticMarketDataProvider emits Basel-III-named
+    columns (CET1 ratio, LCR, ...), while RealBankDataProvider emits a
+    substituted schema computed from FDIC's confirmed fields
+    (equity_to_assets, qoq_asset_growth, ...) -- see real_data_loader
+    .py's module docstring for why. Before this field existed,
+    FeaturePyramidBuilder.build() hardcoded the SYNTHETIC schema's
+    names unconditionally, so a real-data run silently mislabeled its
+    own traditional-layer columns (e.g. calling RealBankDataProvider's
+    `equity_to_assets` column "cet1_ratio" downstream, in the XAI
+    module's "feature deltas by name" and now in
+    models/camels_baseline.py, which needs to know exactly which
+    column is the capital-adequacy proxy). Defaults to [] so old
+    cached .npz panels (written before this field existed) still load;
+    FeaturePyramidBuilder falls back to the historical synthetic names
+    when a panel doesn't carry its own.
     """
     tickers: List[str]
     dates: pd.DatetimeIndex
@@ -55,6 +74,8 @@ class RawPanel:
     market: np.ndarray        # [N, T, F_market]
     macro: np.ndarray         # [T, F_macro]  (system-wide, shared across nodes)
     labels: np.ndarray        # [N, T] binary, 1 = distress event within horizon
+    traditional_columns: List[str] = field(default_factory=list)
+    market_columns: List[str] = field(default_factory=list)
 
 
 class MarketDataProvider:
@@ -151,6 +172,9 @@ class SyntheticMarketDataProvider(MarketDataProvider):
         return RawPanel(
             tickers=cfg.tickers, dates=dates,
             traditional=traditional, market=market, macro=macro, labels=labels,
+            traditional_columns=["cet1_ratio", "leverage_ratio", "lcr", "nsfr", "roa", "npl_ratio"],
+            market_columns=["cds_spread_bps", "equity_implied_vol", "credit_spread_bps",
+                             "daily_return", "bid_ask_spread_bps"],
         )
 
     # ------------------------------------------------------------------ #
@@ -314,6 +338,12 @@ def load_panel(cfg: DataConfig, feat_dims: FeatureDims, use_cache: bool = True) 
 
     if use_cache and os.path.exists(cache_path):
         npz = np.load(cache_path, allow_pickle=True)
+        # `.files` lets us detect an OLD cache written before
+        # traditional_columns/market_columns existed, so upgrading
+        # this code doesn't force everyone to blow away and
+        # regenerate their cached synthetic panel.
+        trad_cols = [str(c) for c in npz["traditional_columns"]] if "traditional_columns" in npz.files else []
+        mkt_cols = [str(c) for c in npz["market_columns"]] if "market_columns" in npz.files else []
         return RawPanel(
             tickers=list(npz["tickers"]),
             dates=pd.to_datetime(npz["dates"]),
@@ -321,6 +351,8 @@ def load_panel(cfg: DataConfig, feat_dims: FeatureDims, use_cache: bool = True) 
             market=npz["market"],
             macro=npz["macro"],
             labels=npz["labels"],
+            traditional_columns=trad_cols,
+            market_columns=mkt_cols,
         )
 
     provider = SyntheticMarketDataProvider(cfg, feat_dims)
@@ -334,6 +366,8 @@ def load_panel(cfg: DataConfig, feat_dims: FeatureDims, use_cache: bool = True) 
         market=panel.market,
         macro=panel.macro,
         labels=panel.labels,
+        traditional_columns=np.array(panel.traditional_columns),
+        market_columns=np.array(panel.market_columns),
     )
     return panel
 

@@ -26,3 +26,7 @@ outputs/
 Thumbs.db
 .idea/
 .vscode/
+
+# Run logs
+*.log
+!results/*.log

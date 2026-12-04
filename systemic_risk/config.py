@@ -288,7 +288,14 @@ class Config:
     case_study: CaseStudyConfig = field(default_factory=CaseStudyConfig)
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        # Store paths relative to the repository so result files never embed
+        # local (user-specific) absolute paths.
+        try:
+            d["data"]["cache_dir"] = Path(d["data"]["cache_dir"]).resolve().relative_to(REPO_ROOT).as_posix()
+        except ValueError:
+            d["data"]["cache_dir"] = Path(d["data"]["cache_dir"]).name
+        return d
 
 
 def get_config() -> Config:

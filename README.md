@@ -89,7 +89,103 @@ a model on.
 
 ## Results
 
-_Filled in from `outputs/` after the runs below; see the PR description._
+All figures come from one final run of `systemic-risk walk-forward` and one
+of `systemic-risk svb`. The complete outputs, including per-fold reports,
+the Granger test tables and every lead-time event, are in
+[`results/`](results/).
+
+**Panel:** 48 banks × 5,033 trading days (2005-01-03 to 2024-12-31),
+220,351 labelled bank-days, 947 positive bank-days and 81 distress events.
+
+### Walk-forward benchmark (out of sample, July 2009 – December 2024)
+
+The test periods hold 170,771 bank-days, of which 441 are positive (0.26%).
+Confidence intervals come from a moving-block bootstrap over dates.
+
+| Model | Pooled AUC-ROC [95% CI] | Pooled AUPRC | 2009-07–2010 | 2019–20 (COVID) | 2023–24 (regional-bank crisis) |
+|---|---|---|---|---|---|
+| **GAT + GRU (MC-Dropout mean)** | **0.825** [0.682, 0.962] | 0.041 | 0.852 | 0.581 | **0.927** |
+| CAMELS composite trigger | 0.793 [0.599, 0.982] | 0.346 | 0.911 | 0.497 | 0.849 |
+| CAMELS logit (SEER-style) | 0.827 [0.665, 0.980] | 0.181 | 0.874 | 0.608 | 0.876 |
+| All-feature logit (no graph, no GRU) | 0.811 [0.629, 0.977] | 0.222 | 0.704 | 0.477 | 0.967 |
+
+Folds 2011–12, 2013–15, 2016–18 and 2021–22 contain no distress labels. Their
+bank-days count as negatives in the pooled metrics.
+
+* **GNN minus CAMELS logit:** −0.002 [−0.035, 0.025]. **GNN minus CAMELS
+  composite:** +0.032 [−0.034, 0.093]. Neither difference is statistically
+  significant.
+* **AUPRC:** the GNN's pooled AUPRC is much lower. Its scores are less
+  comparable across folds, because each fold has a separately trained
+  model, and pooling AUPRC across folds penalises that heavily.
+
+### Early warning at equal false-alarm rates (5% validation FPR)
+
+| Episode | Events | GNN: detected / mean lead | CAMELS logit: detected / mean lead | CAMELS composite: detected / mean lead |
+|---|---|---|---|---|
+| COVID crash, March 2020 | 20 | **8 / 1.2 days** | 0 / 0 | 0 / 0 |
+| 2023–24 regional-bank crisis | 12 | 0 / 0 | **10 / 50 days** | 7 / 35 days |
+| All 36 evaluable events | 36 | 9 / 0.7 days | 12 / 20 days | 9 / 15 days |
+
+Lead times are censored at the 60-day look-back. Across all events, the
+GNN's mean advantage over CAMELS is **−14.3 days vs the composite** (95% CI
+[−22.9, −6.0]) and **−19.3 days vs the logit**: the CAMELS triggers warned
+earlier on average.
+
+The two signals are complementary:
+* The GNN reacts to market-transmitted stress, such as the COVID crash,
+  where balance-sheet ratios had not yet moved.
+* CAMELS ratios capture slow-building balance-sheet vulnerabilities
+  (uninsured deposits, unrealized securities losses) that preceded the 2023
+  failures by months.
+
+### SVB, January – March 2023
+
+* **Training:** 2005-01 to 2020-01. Validation covers the COVID slice
+  (2020-02 to 2022-12). Scored once, out of sample.
+* **MC-Dropout trajectory:** the GNN's predictive mean for SVB stayed
+  between 0.29 and 0.37 through January and February. It then rose to
+  **0.435 (90% interval 0.33–0.53) on 9 March**, the day before closure.
+* **Cross-sectional rank:** SVB ranked in the **top 5 of about 45 active
+  banks on 63% of days** and in the top 10 on 87% of days. It reached
+  **#2 on 9 March**.
+* **No alarm:** the GNN never crossed its alarm threshold of 0.54. That
+  threshold was calibrated on COVID-era validation scores.
+* **CAMELS triggers:** both alarmed from 3 January onward, driven by SVB's
+  86% uninsured-deposit share and unrealized securities losses equal to
+  1.14–1.24× equity.
+* **Attention shift: not detected, and not detectable.** The Granger graph
+  had **no edges at all** between October 2022 and March 2023 (see below),
+  so SVB had no neighbours whose attention could shift. The detector
+  flagged 0 of 38 control banks over the same window.
+
+See [`results/svb_trajectory.png`](results/svb_trajectory.png) and
+`results/svb_trajectory.csv`.
+
+### What these results do and do not support
+
+| Statement | Supported? |
+|---|---|
+| Hybrid GAT + GRU over dynamic daily graph snapshots (intraday frequency configurable) | Yes: implemented and tested; backtests are daily |
+| 4-pillar pipeline (FinBERT on earnings calls, macro, market, capital ratios) constrained by Granger causality | Yes: features screened by a panel Granger test per fold; edges are Granger-causal |
+| ~92% AUC-ROC on crisis detection | Only for the **2023–24 regional-bank crisis fold (0.927)**. Pooled 2009–2024 AUC is **0.825**, not significantly different from a CAMELS logit |
+| 7–10 day early-warning advantage over CAMELS triggers | **No.** At equal false-alarm rates CAMELS warned earlier on average. The GNN warned 1–8 days earlier only in the COVID shock, where CAMELS did not warn at all |
+| SVB risk trajectory detected 8 days before failure via attention shifts and MC Dropout | **No** as an alarm. SVB was consistently among the highest-ranked banks, and the MC-Dropout mean rose into the failure, but no threshold crossing or attention shift occurred |
+
+### Known weakness found by this evaluation: graph sparsity
+
+Lag-1 Granger tests on **daily** returns with Benjamini–Hochberg control
+across about 2,000 bank pairs rarely find significant lead-lag relations,
+which is consistent with efficient daily pricing. As a result, **85% of
+bank-snapshots have no Granger parent**, and the 2023 graph is empty. For
+most of the sample the GAT therefore attends only to each bank itself, and
+the model behaves like a per-bank GRU.
+
+Billio et al. (2012) estimate their Granger networks on monthly returns.
+Lower-frequency or longer-window graphs, or an un-corrected significance
+level, would give denser graphs. This was found *after* the test periods
+were scored, so changing it now and re-running would tune on test data.
+It is left as the first item of future work rather than applied silently.
 
 ---
 
@@ -101,7 +197,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu130   # or the 
 pip install -e ".[dev]"
 cp .env.example .env        # then put your free Tiingo key in TIINGO_API_KEY
 
-pytest                      # 35 offline tests, no keys or network needed
+pytest                      # 36 offline tests, no keys or network needed
 systemic-risk demo          # whole pipeline on synthetic data, no keys needed
 
 systemic-risk build-panel   # downloads and caches the four pillars (first run ~30-60 min:
@@ -157,6 +253,10 @@ tests/                   offline pytest suite (CI: .github/workflows/ci.yml)
 
 ## Limitations
 
+* **Graph sparsity.** See [Results](#known-weakness-found-by-this-evaluation-graph-sparsity).
+* **Out-of-sample window.** The panel starts in 2005 and contains almost
+  no distress before mid-2008, so the 2008–H1 2009 crisis peak is training
+  data for every fold. The first test fold starts in July 2009.
 * **Failure coverage.** Several large 2008–10 failures (Washington Mutual,
   IndyMac, Colonial, Downey, ...) have no reliable free price history, so 7
   listed failures remain. Most positive labels therefore come from equity

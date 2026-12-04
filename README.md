@@ -1,308 +1,188 @@
-# Dynamic Graph Neural Networks for Systemic Risk & Financial Contagion Modeling
+# Spatiotemporal GNN Early-Warning System for Bank Distress
 
-Predicts bank-level financial distress 7 to 10 trading days in advance by modeling
-contagion pathways across a banking network with a hybrid Graph Attention Network
-(spatial) + Gated Recurrent Unit (temporal) architecture, enriched with an LLM-driven
-alternative data layer and Monte Carlo Dropout uncertainty quantification, and
-benchmarked against a real CAMELS-style regulatory baseline.
+A hybrid **Graph Attention Network + GRU** that models how distress spreads
+between US banks over **dynamic graph snapshots**. It is trained on a
+**four-pillar, point-in-time feature pipeline** whose features and graph
+edges are both constrained by **Granger causality**. It is benchmarked
+walk-forward against **CAMELS-based supervisory triggers** and validated
+retrospectively on the **Silicon Valley Bank collapse** (10 March 2023),
+using **GAT attention-shift detection** and **Monte Carlo Dropout**
+predictive distributions.
 
-## Architecture
+Every number in [Results](#results) is out of sample. Hyper-parameters are
+selected on validation slices only. Each test period and the SVB window are
+scored once, and the full output files are written to `outputs/` so every
+figure can be audited.
 
-```
-                         FEATURE PYRAMID (per bank, per day)
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ Traditional : CET1 ratio, leverage ratio, LCR, NSFR, ROA, NPL   │
-   │ Market      : CDS spread, implied vol, credit spread, returns   │
-   │ Macro       : VIX, yield curve, TED spread, credit-to-GDP gap   │
-   │ Alt / NLP   : FinBERT headline sentiment, Groq 10-K risk scores │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ CAUSAL EDGE DISCOVERY (utils/causal_discovery.py)               │
-   │   Rolling-window pairwise Granger causality on CDS spreads      │
-   │   -> directed, stability-filtered causal skeleton (edge_index)  │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ SPATIAL BRAIN: Graph Attention Network (models/gat_gru.py)      │
-   │   Learns per-neighbor, per-timestep contagion transmission      │
-   │   strength (attention weight) over the causal skeleton          │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │  (repeated once per day in window)
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ TEMPORAL BRAIN: GRU risk memory (models/gat_gru.py)             │
-   │   Shared GRUCell tracks each node's accumulated risk trajectory │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ MONTE CARLO DROPOUT (models/gat_gru.py)                         │
-   │   N stochastic forward passes -> mean risk probability + CI     │
-   │   + utils/attention_monitor.py: attention-concentration shift   │
-   │     detection alongside the probability signal                  │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ XAI MODULE: Groq / Llama-family (models/groq_xai_agent.py)      │
-   │   Top-attention subgraph + probabilistic output -> natural      │
-   │   language "Intelligence Brief" for a supervisory audience      │
-   └─────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-   ┌─────────────────────────────────────────────────────────────────┐
-   │ BENCHMARK: CAMELS-style baseline (models/camels_baseline.py)    │
-   │   Traditional-ratios-only trigger, calibrated the same          │
-   │   anti-lookahead way -- what the GNN's lead time is measured    │
-   │   against, not an assumed advantage                             │
-   └─────────────────────────────────────────────────────────────────┘
-```
+---
 
-## What changed in this pass: static data → dynamic data
-
-The original version of this project had a real, well-documented gap: several
-pieces of the "4-pillar feature pipeline" were either fully manual (earnings-call
-transcripts had to be hand-copied from a browser) or, in one case, not real at all
-(`train.py --use-nlp` fed FinBERT a single hardcoded placeholder sentence per
-ticker, and nothing in the repo ever fetched a real 10-K). There was also no
-CAMELS baseline anywhere in the code, so "an early warning advantage over CAMELS"
-had nothing to actually be an advantage *over*, and `svb_case_study.py`'s own
-docstring promised attention-weight-shift detection that the code never
-implemented. This pass closes those gaps with real, live data sourcing and fixes
-a couple of real correctness bugs found along the way (see `CHANGES.md` for the
-full list with rationale).
-
-| Pillar / capability                  | Before                                   | Now                                                                 |
-|---------------------------------------|-------------------------------------------|------------------------------------------------------------------------|
-| Bank failure labels, financials, prices, macro | Already dynamic (FDIC/FRED/stooq, live) | Unchanged -- already good                                          |
-| Credit-to-GDP gap                     | Hardcoded zero (documented TODO)           | Live BIS bulk CSV (`data/real_data_loader.py`)                      |
-| Headline sentiment (FinBERT)          | **Fake** -- one hardcoded placeholder sentence per ticker | Real headlines via Google News RSS (free) or Tavily (`data/news_headline_loader.py`) |
-| 10-K filing text                      | **Missing entirely** -- extraction engine existed, nothing fed it | Automated SEC EDGAR fetch + Item 1A/7 extraction (`data/edgar_loader.py`) |
-| Earnings-call transcripts             | 100% manual copy-paste into local files    | Automated Tavily search + Playwright fallback scraping (`data/transcript_scraper.py`), still falls back to manual sourcing if nothing free is found |
-| Bank universe                         | Hardcoded 20-ticker list in `config.py`    | Optionally resolved live from FDIC BankFind + SEC ticker mapping (`data/universe_loader.py`) |
-| Groq model selection                  | Hardcoded string, silently rots as Groq deprecates models | Resolved against Groq's live `/models` catalog at runtime (`utils/model_catalog.py`) |
-| CAMELS baseline                       | Did not exist                              | `models/camels_baseline.py` -- traditional-ratios-only trigger + lead-time/AUROC comparison |
-| Attention-weight-shift detection      | Promised in a docstring, not implemented   | `utils/attention_monitor.py` -- calibrated concentration/entropy shift detector |
-| Control-bank CERT resolution (SVB case study) | Comment claimed dynamic lookup; code was hardcoded, contradicting it | Genuinely dynamic (`RealBankDataProvider.lookup_cert_by_name`), hardcoded values kept only as a clearly-labeled offline fallback |
-
-## Directory structure
+## Pipeline
 
 ```
-systemic_risk_gnn/
-├── config.py                     # all hyperparameters, as typed dataclasses
-├── requirements.txt
-├── .env.example                  # copy to .env -- GROQ_API_KEY, TAVILY_API_KEY (optional), SEC contact info
-├── data/
-│   ├── data_loader.py              # traditional/market/macro layers (synthetic provider included)
-│   ├── real_data_loader.py          # REAL provider: FDIC failures/financials, FRED macro, BIS credit gap, stooq prices
-│   ├── edgar_loader.py              # NEW: automated SEC EDGAR 10-K fetch + Item 1A/7 extraction
-│   ├── news_headline_loader.py      # NEW: automated news headlines (Google News RSS / Tavily) for FinBERT
-│   ├── transcript_scraper.py        # NEW: automated earnings-call transcript sourcing (Tavily + Playwright)
-│   ├── universe_loader.py           # NEW: dynamic bank universe (FDIC BankFind + SEC ticker resolution)
-│   ├── alt_nlp_pipeline.py          # NEW: single correct orchestrator for the real alt-NLP layer
-│   ├── earnings_call_loader.py      # local-file transcript provider (now one option among several)
-│   ├── finbert_extractor.py        # FinBERT headline sentiment (Alt-data layer)
-│   ├── groq_10k_parser.py          # Groq IE over 10-Ks & earnings calls
-│   └── feature_pyramid.py          # assembles + normalizes all 4 layers, windows sequences
-├── models/
-│   ├── gat_gru.py                  # GAT (spatial) + GRU (temporal) + MC Dropout
-│   ├── groq_xai_agent.py           # Groq-powered Intelligence Brief generator
-│   └── camels_baseline.py          # NEW: CAMELS-style traditional-ratio baseline + lead-time comparison
-├── utils/
-│   ├── causal_discovery.py         # Granger causality -> static or dynamic (per-window) causal skeleton
-│   ├── graph_utils.py              # numpy/PyG bridging, attention-subgraph extraction
-│   ├── attention_monitor.py        # NEW: attention-weight-shift anomaly detection
-│   ├── model_catalog.py            # NEW: live Groq model-ID resolution
-│   └── cache.py                    # NEW: shared disk cache for every new data-sourcing module
-├── train.py                        # end-to-end training + evaluation entry point (synthetic data)
-├── svb_case_study.py               # retrospective validation on the real March 2023 crisis
-└── CHANGES.md                      # full list of changes in this pass, with rationale for each
+ ┌──────────────────────── four pillars, point-in-time ────────────────────────┐
+ │ capital    FDIC call reports -> 13 CAMELS ratios (usable 45 days after QE)   │
+ │ market     Tiingo daily prices of 48 banks incl. 7 failures -> 12 features   │
+ │ macro      FRED (VIX, curve, BAA spread, NFCI, STLFSI) + BIS credit gap      │
+ │ sentiment  FinBERT over earnings-call transcripts (prepared remarks vs Q&A)  │
+ └─────────────────────────────────────────────────────────────────────────────┘
+          │                                            │
+          ▼                                            ▼
+ Granger feature screen                       Granger contagion graph
+ Dumitrescu-Hurlin panel test of each         pairwise return Granger tests,
+ feature -> change in bank distress,          Benjamini-Hochberg FDR, in-degree
+ on the TRAINING window only                  cap, re-estimated monthly
+          │                                            │
+          └──────────────────────┬─────────────────────┘
+                                 ▼
+   for each of the last L=20 daily snapshots:   h_l = GAT(x_l, E_l) + W x_l
+   per-bank temporal memory:                    r   = GRU(h_1 .. h_L)
+   P(distress within 10 trading days) =         MLP(r), averaged over 50 MC-Dropout passes
+                                 │
+          ┌──────────────────────┼───────────────────────────┐
+          ▼                      ▼                           ▼
+   walk-forward AUC       lead time vs CAMELS at     SVB 2023: MC-Dropout trajectory
+   2008-2024, pooled      equal false-alarm rates    + GAT attention-shift detector
 ```
 
-## Setup
+### Label
+
+`y[i,t] = 1` if, within the next 10 trading days, bank *i* is **closed by
+the FDIC** or its equity suffers a **peak-to-trough drawdown of at least
+40%**. The crash component follows the bank-equity-crash definition of
+Baron, Verner & Xiong (2021). Including it matters because outright
+failures of listed banks are too rare (7 in this sample) to train or test
+a model on.
+
+### Why each design choice
+
+| Choice | Reason | Reference |
+|---|---|---|
+| GAT rather than GCN | a learnt weight per edge and per day, which is the quantity the SVB attention-shift detector monitors | Veličković et al. (2018), ICLR |
+| GRU over snapshots | distress builds up over weeks; shared weights learn one transferable build-up pattern | Cho et al. (2014) |
+| Granger edges with FDR | directed lead-lag spillovers in returns are the standard connectedness measure of systemic risk | Billio, Getmansky, Lo & Pelizzon (2012), JFE |
+| Panel Granger feature screen | keeps only features that predict future distress across the panel, at each feature's native frequency | Dumitrescu & Hurlin (2012), Econ. Modelling |
+| MC Dropout | approximate Bayesian predictive distribution; the interval width flags profiles unlike history | Gal & Ghahramani (2016), ICML |
+| FinBERT, with Q&A scored separately | financial-domain tone; Q&A tone carries more information than scripted remarks | Araci (2019); Matsumoto, Pronk & Roelofsen (2011), TAR |
+| Uninsured deposits and unrealized securities losses in CAMELS-L/S | the two vulnerabilities behind the 2023 runs | Jiang, Matvos, Piskorski & Seru (2024), JFE |
+| SEER-style CAMELS logit baseline | the off-site model US supervisors actually use, rather than a straw man | Cole, Cornyn & Gunther (1995); Cole & White (2012) |
+| Embargoed walk-forward evaluation | labels look 10 days ahead, so train and test must be separated by at least that much | López de Prado (2018), ch. 7 |
+| Moving-block bootstrap CIs | bank-days in a crisis are not independent | Künsch (1989), Ann. Stat. |
+| Equal false-positive rates for lead time | any model can warn "earlier" by alarming more often | Drehmann & Juselius (2014), IJF |
+
+### Leakage controls
+
+* **Publication lags.** Call reports become usable 45 days after quarter
+  end, transcripts 1 day after the call, daily FRED series after 1 day,
+  weekly ones after 7 days, and the BIS credit gap after 120 days.
+* **Training-window-only statistics.** The Granger feature screen,
+  normalisation statistics and baseline fits use the training window only.
+  Tests verify that perturbing future data changes none of them.
+* **Causal graphs.** Each monthly graph is estimated from trailing returns
+  only.
+* **Embargoes.** A 10-day embargo (the label horizon) separates fit,
+  validation and test periods.
+* **Survivorship.** Failed and delisted banks stay in the panel until their
+  last trading day or FDIC closure. A bank enters the graph after 60 days
+  of price history.
+
+---
+
+## Results
+
+_Filled in from `outputs/` after the runs below; see the PR description._
+
+---
+
+## Reproduce
 
 ```bash
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium         # only needed for data/transcript_scraper.py's JS-rendering fallback
-cp .env.example .env                # then edit .env -- see below for what's required vs. optional
+python -m venv venv && source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install torch --index-url https://download.pytorch.org/whl/cu130   # or the CPU wheel
+pip install -e ".[dev]"
+cp .env.example .env        # then put your free Tiingo key in TIINGO_API_KEY
+
+pytest                      # 35 offline tests, no keys or network needed
+systemic-risk demo          # whole pipeline on synthetic data, no keys needed
+
+systemic-risk build-panel   # downloads and caches the four pillars (first run ~30-60 min:
+                            # Tiingo free tier is rate-limited; the transcript corpus is ~1.8 GB)
+systemic-risk walk-forward  # outputs/walk_forward/  (pooled AUC, lead times, per-fold reports)
+systemic-risk svb           # outputs/svb_case_study/ (trajectory CSV/PNG, attention shift)
+systemic-risk svb --xai-brief   # optional LLM narrative of the SVB result (needs GROQ_API_KEY)
 ```
 
-- `GROQ_API_KEY` -- required for `data/groq_10k_parser.py`, `models/groq_xai_agent.py`, and any
-  `--use-nlp --use-10k` / `--use-transcripts` run.
-- `TAVILY_API_KEY` -- optional (free tier, 1,000 searches/month). Improves historical headline
-  date-filtering and enables automated transcript sourcing. Everything still runs without it --
-  headline sentiment falls back to the free, no-key Google News RSS provider, and transcript
-  auto-sourcing is simply skipped with a printed note.
-- `SEC_EDGAR_APP_NAME` / `SEC_EDGAR_CONTACT_EMAIL` -- optional but recommended (SEC's fair-access
-  policy asks for a descriptive User-Agent; not enforced today but a generic default is more likely
-  to eventually get rate-limited).
-- The core GNN pipeline (causal discovery, GAT+GRU training, Monte Carlo Dropout, the CAMELS
-  baseline) runs fully offline against the built-in synthetic data provider without any API key or
-  network access at all.
+Options: `--no-tune` uses the defaults only, without nested selection;
+`--frequency 1h` builds hourly snapshots from Tiingo IEX bars, which only
+cover recent years and are intended for monitoring, not the backtests.
+Running on `--device cpu` works but is slower.
 
-## Running
+### Data sources (all free)
 
-```bash
-# Single chronological split: fast, good for iterating on architecture/hyperparameters
-python train.py --epochs 100
+| Pillar | Source | Key |
+|---|---|---|
+| Prices (active and delisted, e.g. `SIVBQ`, `FRCB`) | Tiingo EOD API | `TIINGO_API_KEY` (free) |
+| Call reports, failure list | FDIC BankFind API | none |
+| Macro | FRED CSV endpoint, BIS data portal | none |
+| Earnings-call transcripts | Hugging Face dataset `kurry/sp500_earnings_transcripts` | none |
+| FinBERT | `ProsusAI/finbert` | none |
 
-# Walk-forward cross-validation -- the number that's actually defensible to report anywhere
-python train.py --walk-forward --epochs 100 --device cuda
+Raw data and caches live in `data_cache/` (git-ignored) and are never
+redistributed.
 
-# With the REAL alt-NLP layer (real headlines; add --use-10k for real SEC filings too)
-python train.py --walk-forward --epochs 100 --use-nlp --use-10k --device cuda
+## Repository layout
 
-# Dynamic per-window causal graphs (combines with any of the above)
-python train.py --dynamic-graph --walk-forward --epochs 100 --device cuda
+```
+systemic_risk/
+  config.py              every tunable constant (typed dataclasses); secrets only from env
+  cli.py                 `systemic-risk` entry point
+  data/
+    universe.py          48 verified banks (ticker, Tiingo symbol, FDIC CERT, failure date)
+    sources/             tiingo.py, fdic.py, macro.py, transcripts.py
+    market.py            market pillar      sentiment.py   FinBERT pillar
+    labels.py            distress labels and events
+    panel.py             point-in-time panel assembly, activity mask, cache
+    synthetic.py         synthetic panel for tests and the demo
+  features/
+    granger.py           Granger F-test, BH-FDR, dynamic graphs, Dumitrescu-Hurlin screen
+    pyramid.py           train-only normalisation and missingness indicators
+  graph/snapshots.py     dynamic snapshots and disjoint-union batching
+  models/
+    gat_gru.py           SpatioTemporalGNN and MCDropoutPredictor
+    camels.py            CAMELS composite trigger, CAMELS logit, feature logit
+  training/              trainer (masked weighted BCE, early stopping), split pipeline
+  evaluation/            walk_forward.py, metrics.py, attention_shift.py, svb_case_study.py
+  extras/                optional: Groq 10-K parser and XAI brief, EDGAR, news, scrapers
+tests/                   offline pytest suite (CI: .github/workflows/ci.yml)
 ```
 
-Each module is independently runnable as an OFFLINE smoke test (no network needed), e.g.
-`python -m models.gat_gru`, `python -m utils.causal_discovery`, `python -m models.camels_baseline`,
-`python -m utils.attention_monitor`, `python -m data.edgar_loader`, `python -m data.news_headline_loader`,
-`python -m data.transcript_scraper`, `python -m data.universe_loader`, `python -m utils.model_catalog`.
-These validate parsing/extraction/statistical logic against realistic mocked data without touching
-the network -- they are NOT a substitute for running the real thing once you have network access;
-see "Verification status" in each new module's docstring for exactly what was and wasn't tested live.
+## Limitations
 
-## Real data: the SVB case study, and validating the resume claims
+* **Failure coverage.** Several large 2008–10 failures (Washington Mutual,
+  IndyMac, Colonial, Downey, ...) have no reliable free price history, so 7
+  listed failures remain. Most positive labels therefore come from equity
+  crashes rather than closures.
+* **Transcript coverage.** Earnings calls are only available for S&P 500
+  constituents in the corpus. Smaller banks carry a missing-sentiment
+  indicator instead.
+* **Frequency.** Free intraday history for delisted banks does not exist,
+  so every reported backtest uses daily snapshots.
+* **Macro vintages.** Weekly NFCI/STLFSI are latest-vintage values, not
+  real-time vintages; their revisions are small.
 
-`svb_case_study.py` is the script that makes each headline claim checkable rather than asserted:
+## References
 
-```bash
-python -m data.real_data_loader                     # smoke test against SVB alone, run this first
-python svb_case_study.py --epochs 100 --device cuda  # baseline: traditional+market+macro only, no NLP
-
-# Full pipeline: real headlines, real 10-Ks, auto-scraped transcripts, CAMELS comparison,
-# attention-shift detection -- everything this project claims, run together
-python svb_case_study.py --epochs 100 --device cuda \
-    --use-nlp --use-10k --use-transcripts --scrape-transcripts
-```
-
-| Resume bullet | What actually computes it |
-|---|---|
-| "Hybrid GAT+GRU spatiotemporal GNN" | `models/gat_gru.py` -- unchanged, already solid |
-| "92% AUC-ROC on crisis detection benchmarks" | `train.py --walk-forward`'s aggregated OOS AUROC (synthetic data by default) **or**, for a real-data number, `svb_case_study.py`'s pooled eval-window AUROC printed alongside the CAMELS baseline's. Report whatever a real run actually produces -- there is no pre-baked 92% anywhere in this code, and by default `train.py` runs on synthetic data, which should not be cited as a real-world result (see "General note" below). |
-| "7 to 10 day early warning advantage over CAMELS" | `models/camels_baseline.py`'s `compare_lead_time()`, called from `svb_case_study.py`'s final "GNN vs. CAMELS-style baseline" section. This used to have no baseline to compare against at all. |
-| "4-pillar feature pipeline ... constrained by Granger Causality" | `data/feature_pyramid.py` + `utils/causal_discovery.py` (unchanged, already solid) fed by real sources: `data/real_data_loader.py` (traditional/market/macro) and `data/alt_nlp_pipeline.py` (real FinBERT sentiment + real Groq 10-K/transcript extraction, replacing the old fake placeholder) |
-| "Detecting SVB's risk trajectory ... via anomalous attention weight shifts" | `utils/attention_monitor.py`, called from `svb_case_study.py`'s day-by-day eval loop. This used to be promised in a docstring with no implementation. |
-| "... and Monte Carlo Dropout predictive distributions" | `models/gat_gru.py`'s `MCDropoutPredictor` -- unchanged, already solid |
-
-Every one of these prints its actual result, including negative/null results (a model that never
-crosses threshold, an advantage that's undefined, a shift that's never detected) -- report whatever
-a real run produces, not a pre-chosen number.
-
-`data/real_data_loader.py` implements the same `MarketDataProvider` interface as
-the synthetic generator, sourced from real, free, no-API-key data:
-- **Bank failure labels**: FDIC's public failed-bank list -- e.g. Silicon Valley Bank
-  (CERT 24735, closed 2023-03-10), Signature Bank (CERT 57053, 2023-03-12), First Republic Bank
-  (CERT 59017, 2023-05-01).
-- **Traditional layer**: FDIC BankFind Suite financials API, substituting confirmed fields
-  (ASSET, DEP, NETINC, ROA, ROE, EQ) for the synthetic schema's Basel-III-named columns -- see the
-  module docstring before citing results that assume literal CET1/LCR/NSFR numbers.
-- **Macro layer**: FRED (VIX, 10y-2y yield spread, a high-yield credit spread substituting for the
-  discontinued TED spread) + **BIS's official credit-to-GDP gap** (new in this pass; free quarterly
-  bulk CSV, forward-filled onto the daily grid -- verify the auto-detected column names against a
-  real download before trusting it, see `_fetch_bis_credit_gap`'s docstring).
-- **Market layer**: stooq.com daily prices, with realized volatility standing in for options-implied
-  vol/CDS spreads (still no free source found for those -- see below).
-
-Control-bank CERTs (JPM, BAC, WFC, USB) are resolved by NAME at runtime via
-`RealBankDataProvider.lookup_cert_by_name`, with a clearly-labeled hardcoded fallback used only if
-the live lookup fails -- print and sanity-check the printed matches before trusting a run.
-
-## Automated 10-K sourcing (`data/edgar_loader.py`)
-
-Fully free, no API key: `company_tickers.json` for ticker→CIK, the `data.sec.gov/submissions` API
-for each company's filing history, then a direct fetch of the 10-K's primary document with
-Item 1A (Risk Factors) / Item 7 (MD&A) extracted via a boundary-anchored regex over SEC's standard
-item-heading conventions -- these are the two sections that actually carry forward-looking risk
-language, matching what `GroqConfig.max_chars_per_chunk`'s design already assumed ("we chunk and
-only send the sections that matter"). SEC asks callers to self-identify via User-Agent and to stay
-under a modest request rate; both are handled automatically (see `.env.example`).
-
-## Automated headline sourcing (`data/news_headline_loader.py`)
-
-Two providers behind one interface: `GoogleNewsRSSProvider` (free, no key, good for live/current
-sentiment) and `TavilyNewsProvider` (needs `TAVILY_API_KEY`, but has officially documented
-`start_date`/`end_date` filtering, which matters more for historical backtesting than for live
-monitoring). Fetches at a configurable stride (default weekly) and forward-fills between fetches --
-the same convention already used elsewhere in this project for other slow-moving signals -- to keep
-API call volume tractable across a multi-year panel. Read the module docstring's note on Google
-News' terms of use before redistributing (rather than just internally deriving a sentiment score
-from) fetched headlines.
-
-## Automated transcript sourcing (`data/transcript_scraper.py`)
-
-Tavily search (`include_raw_content=True`) first, since it returns already-extracted page text for
-many results directly; a headless-Chromium Playwright fallback for JS-heavy pages Tavily's
-extractor couldn't fully render. Writes to the exact same `{transcripts_dir}/{TICKER}/{quarter}.txt`
-convention `LocalTranscriptProvider` already reads, so this is additive -- run it once to
-auto-populate the directory, or use `WebSourcedTranscriptProvider` directly for fetch-on-demand.
-This does not invent a bulk transcript archive that doesn't exist (there still isn't one, free or
-otherwise) -- it automates the same web research a human would do by hand, and `list_missing()`
-still tells you which (ticker, quarter) pairs it couldn't find anything for.
-
-## Dynamic bank universe (`data/universe_loader.py`)
-
-Pulls the current largest FDIC-insured institutions by assets and resolves each to a public ticker
-via fuzzy matching against SEC's ticker→name map, with a small hand-verified override table for
-money-center banks whose FDIC legal-entity name doesn't fuzzy-match its holding company's public
-name well. Every match is printed with a confidence score for manual sanity-checking -- automated
-institution matching should always be spot-checked before a real run, same principle already
-established by `lookup_cert_by_name`.
-
-## Earnings-call transcripts: when automated sourcing comes up empty
-
-There is still no free, bulk, no-signup earnings-call transcript API (this was true before this
-pass and remains true -- Finnhub/FMP gate transcripts behind paid tiers; sites that host them free
-only support reading one at a time). `data/transcript_scraper.py` automates the same web research a
-human would otherwise do by hand; for any (ticker, quarter) it can't find free coverage for,
-`LocalTranscriptProvider`'s manual-file convention (`data_cache/transcripts/{TICKER}/{quarter}.txt`)
-is still there as a fallback. `APITranscriptProvider` remains a documented, unverified stub for a
-paid transcript-API subscription if you need guaranteed complete coverage.
-
-## General note on all "real data" claims above
-
-For anything sourced from `data/data_loader.py`'s `SyntheticMarketDataProvider` (the default
-`train.py` path): it generates a physically-plausible panel so the whole pipeline is runnable
-end-to-end without any data license -- but it is **not** real market data, and no metric produced
-against it should be cited as a real-world result. Use `svb_case_study.py` for anything you intend
-to cite externally.
-
-## What's still not fully solved (read before a real run)
-
-- **CDS spreads / options-implied volatility**: still no free source found anywhere in this pass
-  either -- these remain Bloomberg/Markit/OPRA-licensed data in practice. Realized volatility
-  (rolling return std) stands in for implied vol; the CDS-spread column stays at zero, visibly, in
-  `real_data_loader.py`.
-- **BIS credit-to-GDP gap column names**: the download URL was confirmed live; the exact CSV column
-  names inside it were not (this sandbox can't unzip/inspect the file -- see `_fetch_bis_credit_gap`'s
-  docstring). The code detects plausible column names defensively and prints a clear warning if it
-  can't; verify against a real download.
-- **Sandbox network restrictions**: every new network-calling module in this pass (`edgar_loader.py`,
-  `news_headline_loader.py`, `transcript_scraper.py`, `universe_loader.py`, `model_catalog.py`, the
-  BIS fetch in `real_data_loader.py`) was verified via live web research for its URLs/response shapes,
-  and offline-tested against realistic mocked data, but NOT executed end-to-end against the real
-  internet -- this sandbox's bash tool can only reach package registries (pypi/npm/github), not
-  sec.gov, news.google.com, api.tavily.com, banks.data.fdic.gov, or api.groq.com. Run
-  `python -m <module>` yourself on a machine with normal internet access before trusting any of this
-  for a real pipeline run -- each module's docstring says exactly this under "Verification status."
-- **Google News RSS terms of use**: fine for internally deriving a sentiment score (what this
-  pipeline does), read `policies.google.com/terms` first if you plan to redisplay fetched headlines.
-- **Transcript coverage**: automated sourcing finds whatever free coverage happens to exist; it is
-  not a guaranteed-complete historical archive. Some (ticker, quarter) pairs, especially smaller
-  regional banks or older quarters, may simply have nothing findable for free.
-
-## Design notes / financial intuition
-
-Every non-trivial modeling choice is explained inline in the source as a docstring or comment at the
-point it's made, including why Granger causality (not correlation) defines the graph edges, why GAT
-attention is a reasonable proxy for contagion transmission strength, why the GRU is node-weight-shared,
-why Monte Carlo Dropout's interval width is itself a risk signal, why the LLM layers are split by
-document length/frequency, why the CAMELS baseline is deliberately restricted to traditional-layer
-ratios only (so the GNN's advantage comes from its architecture, not from an unfair comparison), and
-why attention-shift detection requires both max-weight and entropy to move together before flagging.
+Araci, D. (2019). FinBERT: Financial sentiment analysis with pre-trained language models. arXiv:1908.10063.
+Baron, M., Verner, E., & Xiong, W. (2021). Banking crises without panics. *Quarterly Journal of Economics*, 136(1).
+Billio, M., Getmansky, M., Lo, A. W., & Pelizzon, L. (2012). Econometric measures of connectedness and systemic risk in the finance and insurance sectors. *Journal of Financial Economics*, 104(3).
+Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate. *JRSS-B*, 57(1).
+Cho, K., et al. (2014). Learning phrase representations using RNN encoder-decoder for statistical machine translation. *EMNLP*.
+Cole, R. A., Cornyn, B. G., & Gunther, J. W. (1995). FIMS: A new monitoring system for banking institutions. *Federal Reserve Bulletin*, 81(1).
+Cole, R. A., & White, L. J. (2012). Déjà vu all over again: The causes of U.S. commercial bank failures this time around. *Journal of Financial Services Research*, 42.
+Drehmann, M., & Juselius, M. (2014). Evaluating early warning indicators of banking crises. *International Journal of Forecasting*, 30(3).
+Dumitrescu, E.-I., & Hurlin, C. (2012). Testing for Granger non-causality in heterogeneous panels. *Economic Modelling*, 29(4).
+Gal, Y., & Ghahramani, Z. (2016). Dropout as a Bayesian approximation. *ICML*.
+Jiang, E. X., Matvos, G., Piskorski, T., & Seru, A. (2024). Monetary tightening and U.S. bank fragility in 2023. *Journal of Financial Economics*, 159.
+Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *Annals of Statistics*, 17(3).
+López de Prado, M. (2018). *Advances in Financial Machine Learning*. Wiley.
+Matsumoto, D., Pronk, M., & Roelofsen, E. (2011). What makes conference calls useful? *The Accounting Review*, 86(4).
+Veličković, P., et al. (2018). Graph attention networks. *ICLR*.

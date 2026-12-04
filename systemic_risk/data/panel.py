@@ -76,7 +76,7 @@ class Panel:
                             distress_proxy=self.distress_proxy, **arrays)
         meta = {"tickers": self.tickers, "feature_names": self.feature_names, "frequency": self.frequency,
                 "failure_dates": self.failure_dates,
-                "events": [{"node": e.node, "t": e.t, "kind": e.kind} for e in self.events]}
+                "events": [{"node": int(e.node), "t": int(e.t), "kind": e.kind} for e in self.events]}
         path.with_suffix(".json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
     @classmethod
@@ -214,7 +214,7 @@ def trim_panel(panel: Panel, start: str, end: str) -> Panel:
     lo, hi = idx[0], idx[-1] + 1
     sl = slice(lo, hi)
     pillars = {k: (v[sl] if k == "macro" else v[:, sl]) for k, v in panel.pillars.items()}
-    events = [DistressEvent(e.node, e.t - lo, e.kind) for e in panel.events if lo <= e.t < hi]
+    events = [DistressEvent(int(e.node), int(e.t - lo), e.kind) for e in panel.events if lo <= e.t < hi]
     return Panel(tickers=panel.tickers, dates=panel.dates[sl], pillars=pillars, feature_names=panel.feature_names,
                  active=panel.active[:, sl], labels=panel.labels[:, sl], label_mask=panel.label_mask[:, sl],
                  returns=panel.returns[:, sl], distress_proxy=panel.distress_proxy[:, sl], events=events,

@@ -5,7 +5,8 @@ Expanding-window walk-forward benchmark (the crisis-detection benchmark).
 
 For each fold k with test period [test_start_k, test_start_{k+1}):
   1. fit window   = [panel start, val_start - embargo)
-     validation   = last `val_fraction` of the pre-test span
+     validation   = pre-test span holding the most recent share of pre-test
+                    distress events (split_indices)
      test         = [test_start_k, next test start), after an embargo
   2. Granger feature screen + normalisation + GNN/baseline training on the
      fit window (training/pipeline.py); early stopping AND hyper-parameter
@@ -46,20 +47,41 @@ from systemic_risk.training.trainer import predict
 MODELS = ("gnn", "camels_composite", "camels_logit", "feature_logit")
 
 
-def fold_boundaries(panel: Panel, cfg: Config) -> List[dict]:
-    """Index boundaries of every walk-forward fold."""
+def split_indices(panel: Panel, cfg: Config, test_start: int):
+    """(fit_end, val_start, val_end) for a test period starting at index `test_start`.
+
+    val_end   = test_start - embargo                     (validation labels end before the test)
+    val_start = a horizon-plus-window before the k-th most recent bank-level distress
+                event with event.t < val_end (k = EvalConfig.val_events), so the
+                event's whole label build-up lies inside validation
+    fit_end   = val_start - embargo
+    """
     e = cfg.eval
     bpd = BARS_PER_DAY[panel.frequency]
     emb = e.embargo_days * bpd
+    val_end = test_start - emb
+    ev_t = sorted(int(ev.t) for ev in panel.events if ev.t < val_end)
+    k = e.val_events
+    if len(ev_t) < k:
+        val_start = int(0.8 * val_end)              # too little history: fall back to the last 20% of time
+    else:
+        lead_in = (cfg.labels.horizon_days + cfg.train.sequence_length) * bpd
+        val_start = max(ev_t[-k] - lead_in, emb + cfg.train.sequence_length * bpd)
+    return val_start - emb, val_start, val_end
+
+
+def fold_boundaries(panel: Panel, cfg: Config) -> List[dict]:
+    """Index boundaries of every walk-forward fold."""
+    e = cfg.eval
     starts = [panel.date_index(s) for s in e.test_starts] + [panel.date_index(e.test_end) + 1]
     folds = []
     for k in range(len(e.test_starts)):
         test_lo, test_hi = starts[k], min(starts[k + 1], panel.n_steps)
-        pre_end = test_lo - emb                                  # last usable label index (exclusive)
-        val_start = int(pre_end - e.val_fraction * pre_end)
-        folds.append({"fold": k + 1, "fit_end": val_start - emb, "val_start": val_start, "val_end": pre_end,
+        fit_end, val_start, val_end = split_indices(panel, cfg, test_lo)
+        folds.append({"fold": k + 1, "fit_end": fit_end, "val_start": val_start, "val_end": val_end,
                       "test_start": test_lo, "test_end": test_hi,
-                      "test_period": f"{panel.dates[test_lo].date()}..{panel.dates[test_hi - 1].date()}"})
+                      "test_period": f"{panel.dates[test_lo].date()}..{panel.dates[test_hi - 1].date()}",
+                      "val_period": f"{panel.dates[val_start].date()}..{panel.dates[val_end - 1].date()}"})
     return folds
 
 
@@ -82,6 +104,7 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
     alarms = {m: np.zeros((n, t_len), dtype=bool) for m in MODELS}
     eval_days = np.zeros(t_len, dtype=bool)
     fold_reports = []
+    split_cache = {}
 
     for fb in fold_boundaries(panel, cfg):
         if folds and fb["fold"] not in folds:
@@ -96,8 +119,14 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
             continue
         if verbose:
             print(f"\n=== {tag}test {fb['test_period']} | fit [0,{fb['fit_end']}) val [{fb['val_start']},{fb['val_end']}) ===")
-        res = fit_split(panel, graphs, cfg, fb["fit_end"], fb["val_start"], fb["val_end"], verbose=verbose,
-                        log_prefix=tag)
+        # Folds whose fit/validation split is identical (no new distress between
+        # them) share one trained model instead of retraining an identical one.
+        key = (fb["fit_end"], fb["val_start"], fb["val_end"])
+        if key not in split_cache:
+            split_cache[key] = fit_split(panel, graphs, cfg, *key, verbose=verbose, log_prefix=tag)
+        elif verbose:
+            print(f"    {tag}same fit/validation split as an earlier fold: reusing its trained models")
+        res = split_cache[key]
 
         # Validation metrics + matched-FPR thresholds.
         vidx = np.asarray(res.val_ends, dtype=int)

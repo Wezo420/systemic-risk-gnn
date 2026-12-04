@@ -85,7 +85,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("data/edgar_loader.py needs `requests`: pip install requests") from e
 
-from utils.cache import DiskCache
+from systemic_risk.data.cache import DiskCache
 
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"

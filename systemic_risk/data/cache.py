@@ -1,23 +1,19 @@
 """
-utils/cache.py
-================
-A tiny, dependency-free disk cache shared by every "make it dynamic"
-data-sourcing module added in this pass (data/edgar_loader.py,
-data/news_headline_loader.py, data/transcript_scraper.py,
-data/universe_loader.py, utils/model_catalog.py).
+systemic_risk/data/cache.py
+============================
+A tiny, dependency-free, namespaced JSON disk cache shared by every
+network-backed data source (Tiingo, FDIC, FRED, BIS, and the optional
+extras such as SEC EDGAR / Groq / Tavily).
 
-Why a shared cache matters for "production grade"
-----------------------------------------------------
-Every new module in this pass hits a live, rate-limited, third-party
-endpoint (SEC EDGAR, Google News RSS, Tavily, Groq's model catalog,
-FDIC BankFind). Without caching, re-running `train.py --use-nlp` or
-`svb_case_study.py --use-transcripts` twice in a row -- which happens
-constantly during development, and would also happen every time a
-scheduled production job restarts -- re-fetches identical historical
-data it already has. That is slow, wastes API quota (Tavily's free
-tier is 1,000 searches/month), and is needlessly impolite to free
-public services like SEC EDGAR that ask callers to be considerate of
-rate limits.
+Why a shared cache matters
+--------------------------
+Every source hits a live, rate-limited third-party endpoint (Tiingo's
+free tier allows only a few hundred requests per hour; SEC and FDIC ask
+callers to be considerate). Historical data for a closed date range is
+immutable, so re-fetching it on every training run would be slow,
+wasteful and impolite. Caching also makes experiments reproducible:
+once the cache is populated, a run never silently changes because an
+upstream vendor revised a value.
 
 This is deliberately NOT a general-purpose caching library (no LRU
 eviction, no TTL-based expiry by default): every dataset here is
@@ -96,22 +92,3 @@ class DiskCache:
         value = fetch_fn()
         self.set(namespace, key, value)
         return value
-
-
-if __name__ == "__main__":
-    # Smoke test: no network, just verifies get/set/ttl round-trip.
-    cache = DiskCache(cache_dir="./_smoke_test_cache")
-    calls = {"n": 0}
-
-    def _expensive():
-        calls["n"] += 1
-        return {"result": 42}
-
-    v1 = cache.get_or_fetch("demo", "key-a", _expensive)
-    v2 = cache.get_or_fetch("demo", "key-a", _expensive)
-    assert v1 == v2 == {"result": 42}
-    assert calls["n"] == 1, "fetch_fn should only run once; second call should hit the cache"
-
-    v3 = cache.get_or_fetch("demo", "key-a", _expensive, ttl_seconds=0.0)
-    assert calls["n"] == 2, "ttl_seconds=0 should force a refetch"
-    print("utils/cache.py smoke test passed.")

@@ -1,10 +1,13 @@
 """
-models/groq_xai_agent.py
-=========================
-Explainable AI (XAI) module: takes the GAT's high-attention subgraph
-around a flagged institution plus its Monte Carlo Dropout probabilistic
-risk output, and routes both back through the Groq-hosted Llama-3 70B
-to generate a human-readable "Intelligence Brief".
+systemic_risk/extras/groq_xai_agent.py
+======================================
+OPTIONAL extra (needs GROQ_API_KEY; used only by `systemic-risk svb --xai-brief`).
+
+Takes the GAT's high-attention neighbourhood of a flagged institution plus
+its Monte Carlo Dropout predictive interval and asks a Groq-hosted LLM
+(model resolved at runtime, see extras/model_catalog.py) to narrate them
+as a short human-readable "Intelligence Brief". The early-warning model
+and every reported metric are computed without this module.
 
 Why an LLM for this step (and not, say, a template)
 ------------------------------------------------------
@@ -12,7 +15,7 @@ A GAT attention weight or an MC Dropout confidence interval is
 meaningful to a quant, but a risk committee, regulator, or executive
 needs a narrative: WHICH counterparties are driving the risk, WHAT
 underlying weakness the model is picking up on (thin capital? adverse
-sentiment? a spiking CDS spread?), and HOW confident the model is and
+sentiment? a collapsing share price?), and HOW confident the model is and
 why. A templated string can report the numbers, but only a language
 model can weave the numeric attention/uncertainty output together with
 the qualitative Groq-extracted 10-K risk summaries (see
@@ -36,8 +39,8 @@ from typing import List, Optional
 
 from groq import Groq
 
-from config import GroqConfig
-from utils.model_catalog import resolve_groq_model
+from systemic_risk.extras.config import GroqConfig
+from systemic_risk.extras.model_catalog import resolve_groq_model
 
 
 @dataclass
@@ -170,7 +173,7 @@ Write the intelligence brief now, following the structure and constraints you we
         for attempt in range(self.cfg.max_retries):
             try:
                 response = self.client.chat.completions.create(
-                    model=self.cfg.model_xai,
+                    model=self.model_xai,
                     messages=[
                         {"role": "system", "content": _XAI_SYSTEM_PROMPT},
                         {"role": "user", "content": user_prompt},
@@ -186,8 +189,45 @@ Write the intelligence brief now, following the structure and constraints you we
         raise RuntimeError(f"Groq API call failed after {self.cfg.max_retries} retries: {last_err}")
 
 
+def generate_case_study_brief(results: dict, cfg: Optional[GroqConfig] = None) -> str:
+    """Narrate the SVB case-study results (evaluation/svb_case_study.py) as an intelligence brief.
+
+    Uses the GNN's alarm day if there was one, otherwise the last evaluated day.
+    """
+    import pandas as pd
+    from pathlib import Path
+
+    from systemic_risk.extras.config import EXTRAS_CONFIG
+
+    cfg = cfg or EXTRAS_CONFIG.groq
+    traj_path = Path(results.get("output_dir", "outputs/svb_case_study")) / "svb_trajectory.csv"
+    traj = pd.read_csv(traj_path)
+    gnn = results["models"]["gnn"]
+    day = gnn["sustained_alarm_start"] or str(traj["date"].iloc[-1])
+    row = traj[traj["date"] == day].iloc[0]
+    att = results["attention_shift"]
+    neighbors = [ContagionNeighbor(t, float(w)) for t, w in att.get("top_parents_at_shift", [])]
+    deltas = [f"CAMELS composite score {row['camels_composite']:.2f} (training-period z units)",
+              f"CAMELS logit probability {row['camels_logit']:.1%}",
+              f"Cross-sectional GNN risk rank {int(row['gnn_rank_among_active'])} of active banks"]
+    if att.get("first_shift_date"):
+        deltas.append(f"Anomalous GAT attention shift first detected on {att['first_shift_date']} ({att['rule']} rule)")
+    brief_input = IntelligenceBriefInput(
+        ticker=results["target"], as_of_date=day, mean_probability=float(row["p_mean"]),
+        ci_lower=float(row["p_q05"]), ci_upper=float(row["p_q95"]), ci_level=0.90,
+        top_neighbors=neighbors, key_feature_deltas=deltas)
+    brief = GroqXAIAgent(cfg).generate_brief(brief_input)
+    return (f"# Intelligence brief: {brief.ticker} as of {brief.as_of_date}
+
+"
+            f"Risk {brief.risk_probability_pct}% (90% interval {brief.confidence_interval})
+
+{brief.brief_text}
+")
+
+
 if __name__ == "__main__":
-    from config import CONFIG
+    from systemic_risk.extras.config import EXTRAS_CONFIG as CONFIG
 
     sample_input = IntelligenceBriefInput(
         ticker="EXMPL",

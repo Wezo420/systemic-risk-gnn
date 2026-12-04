@@ -33,8 +33,8 @@ from typing import Optional
 
 from groq import Groq
 
-from config import GroqConfig
-from utils.model_catalog import resolve_groq_model
+from systemic_risk.extras.config import GroqConfig
+from systemic_risk.extras.model_catalog import resolve_groq_model
 
 
 # --------------------------------------------------------------------------- #
@@ -243,7 +243,7 @@ class GroqFilingParser:
 
 
 if __name__ == "__main__":
-    from config import CONFIG
+    from systemic_risk.extras.config import EXTRAS_CONFIG as CONFIG
 
     sample_excerpt = """
     Item 1A. Risk Factors. Our ability to meet our liquidity needs could be adversely

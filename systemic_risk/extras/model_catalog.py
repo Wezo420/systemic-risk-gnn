@@ -47,7 +47,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("utils/model_catalog.py needs `requests`: pip install requests") from e
 
-from utils.cache import DiskCache
+from systemic_risk.data.cache import DiskCache
 
 GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models"
 

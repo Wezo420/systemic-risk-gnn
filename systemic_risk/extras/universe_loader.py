@@ -47,10 +47,10 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("data/universe_loader.py needs `requests`: pip install requests") from e
 
-from data.edgar_loader import SecEdgarFilingProvider
-from utils.cache import DiskCache
+from systemic_risk.extras.edgar_loader import SecEdgarFilingProvider
+from systemic_risk.data.cache import DiskCache
 
-FDIC_API_BASE = "https://banks.data.fdic.gov/api"
+FDIC_API_BASE = "https://api.fdic.gov/banks"
 
 # Corporate-entity suffixes that appear in FDIC's legal-entity names but
 # never in a holding company's public-market name, stripped before
@@ -221,7 +221,7 @@ def _normalize_name(name: str) -> str:
 
 if __name__ == "__main__":
     # Offline smoke test: name normalization + fuzzy-match scoring only
-    # (no network -- banks.data.fdic.gov/sec.gov not reachable here).
+    # (no network -- api.fdic.gov/sec.gov not reachable here).
     a = _normalize_name("JPMorgan Chase Bank, National Association")
     b = _normalize_name("JPMorgan Chase & Co.")
     score = SequenceMatcher(None, a, b).ratio()
@@ -232,6 +232,6 @@ if __name__ == "__main__":
     assert score > unrelated, "JPM should match its own holding company better than an unrelated bank's name"
 
     print("\ndata/universe_loader.py offline smoke test passed.")
-    print("Live test (needs network access to banks.data.fdic.gov and sec.gov), e.g.:")
+    print("Live test (needs network access to api.fdic.gov and sec.gov), e.g.:")
     print('    provider = DynamicBankUniverseProvider()')
     print('    universe = provider.resolve_universe(n=20)')

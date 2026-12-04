@@ -52,8 +52,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-from config import GroqConfig
-from data.groq_10k_parser import GroqFilingParser, FilingRiskExtraction
+from systemic_risk.extras.config import GroqConfig
+from systemic_risk.extras.groq_10k_parser import GroqFilingParser, FilingRiskExtraction
 
 
 @dataclass

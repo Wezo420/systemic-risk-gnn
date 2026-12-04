@@ -94,7 +94,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError("data/news_headline_loader.py needs `requests`: pip install requests") from e
 
-from utils.cache import DiskCache
+from systemic_risk.data.cache import DiskCache
 
 GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"

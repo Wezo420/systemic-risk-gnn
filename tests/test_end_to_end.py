@@ -11,6 +11,7 @@ def _small(cfg, panel):
     cfg.eval.test_end = str(d[-1].date())
     cfg.eval.bootstrap_samples = 50
     cfg.eval.tuning_grid = ({}, {"model.dropout": 0.3})
+    cfg.eval.min_train_events = 1
     cfg.train.epochs = 2
     cfg.train.sequence_length = 8
     cfg.model.mc_passes = 3
@@ -32,11 +33,20 @@ def test_walk_forward_runs(panel, cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(cfg.data, "cache_dir", str(tmp_path))
     _small(cfg, panel)
     res = run_walk_forward(panel, cfg, out_dir=str(tmp_path / "wf"), verbose=False)
-    assert len(res["folds"]) == 2
-    assert all(len(f["tuning"]) == 2 for f in res["folds"])
+    evaluated = [f for f in res["folds"] if not f.get("skipped")]
+    assert len(res["folds"]) == 2 and evaluated
+    assert all(len(f["tuning"]) == 2 for f in evaluated)
     assert set(res["pooled"]["auroc"]) >= {"gnn", "camels_composite", "camels_logit", "feature_logit",
                                            "gnn-camels_composite"}
     assert 0.0 <= res["pooled"]["auroc"]["gnn"]["point"] <= 1.0
     assert (tmp_path / "wf" / "walk_forward_results.json").exists()
     z = np.load(tmp_path / "wf" / "walk_forward_predictions.npz")
     assert np.isfinite(z["score_gnn"][:, z["eval_days"]]).all()
+
+
+def test_fold_without_training_events_is_skipped(panel, cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(cfg.data, "cache_dir", str(tmp_path))
+    _small(cfg, panel)
+    cfg.eval.min_train_events = 10_000
+    res = run_walk_forward(panel, cfg, verbose=False)
+    assert all(f.get("skipped") for f in res["folds"]) and "pooled" not in res

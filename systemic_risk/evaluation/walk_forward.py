@@ -87,6 +87,13 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
         if folds and fb["fold"] not in folds:
             continue
         tag = f"fold {fb['fold']} "
+        n_train_events = sum(1 for e in panel.events if e.t + cfg.labels.horizon_days <= fb["fit_end"])
+        if n_train_events < cfg.eval.min_train_events:
+            if verbose:
+                print(f"\n=== {tag}SKIPPED: only {n_train_events} distress events in the fit window "
+                      f"(< {cfg.eval.min_train_events}) ===")
+            fold_reports.append({**fb, "skipped": True, "train_events": n_train_events})
+            continue
         if verbose:
             print(f"\n=== {tag}test {fb['test_period']} | fit [0,{fb['fit_end']}) val [{fb['val_start']},{fb['val_end']}) ===")
         res = fit_split(panel, graphs, cfg, fb["fit_end"], fb["val_start"], fb["val_end"], verbose=verbose,
@@ -95,7 +102,7 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
         # Validation metrics + matched-FPR thresholds.
         vidx = np.asarray(res.val_ends, dtype=int)
         yv, mv = panel.labels[:, vidx].T, panel.label_mask[:, vidx].T
-        report = {**fb, "best_epoch": res.gnn.best_epoch, "selected_features": res.selected,
+        report = {**fb, "train_events": n_train_events, "best_epoch": res.gnn.best_epoch, "selected_features": res.selected,
                   "selected_params": res.params, "tuning": res.tuning,
                   "n_features": int(res.fm.x.shape[-1]), "val": {}, "thresholds": {},
                   "granger_report": [asdict(r) for r in res.granger_report]}

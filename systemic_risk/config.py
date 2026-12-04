@@ -209,6 +209,11 @@ class EvalConfig:
     # look `horizon_days` ahead, so without this embargo the final training
     # labels would overlap the test period (Lopez de Prado, 2018, ch. 7).
     embargo_days: int = 10
+    # A fold is only evaluated if its FIT window contains at least this many
+    # distinct distress events: a model cannot learn what distress looks like
+    # from a window without any. This rule depends only on training labels,
+    # never on test outcomes, and skipped folds are listed in the report.
+    min_train_events: int = 5
     # Last fraction of each fold's training span used for early stopping /
     # hyper-parameter selection (never the test span).
     val_fraction: float = 0.2

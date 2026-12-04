@@ -174,8 +174,10 @@ def build_panel(cfg: Config, banks=None, verbose: bool = True) -> Panel:
 
     banks = banks or get_universe()
     d = cfg.data
-    # Fetch a year of extra history so rolling features are defined from day one.
-    fetch_start = str((pd.Timestamp(d.start_date) - pd.Timedelta(days=400)).date())
+    # Fetch from 1 January of the previous year, so the 252-day rolling
+    # features are defined from the first panel day (and the request range,
+    # hence the cache key, is stable).
+    fetch_start = f"{pd.Timestamp(d.start_date).year - 1}-01-01"
 
     print("[market] Tiingo prices ...")
     if d.frequency == "1d":

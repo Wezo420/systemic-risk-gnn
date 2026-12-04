@@ -7,11 +7,12 @@ from systemic_risk.evaluation.walk_forward import fold_boundaries, run_walk_forw
 
 def _small(cfg, panel):
     d = panel.dates
-    cfg.eval.test_starts = (str(d[550].date()), str(d[720].date()))
+    cfg.eval.test_starts = (str(d[700].date()), str(d[800].date()))
     cfg.eval.test_end = str(d[-1].date())
     cfg.eval.bootstrap_samples = 50
     cfg.eval.tuning_grid = ({}, {"model.dropout": 0.3})
     cfg.eval.min_train_events = 1
+    cfg.eval.val_events = 1
     cfg.train.epochs = 2
     cfg.train.sequence_length = 8
     cfg.model.mc_passes = 3
@@ -50,3 +51,21 @@ def test_fold_without_training_events_is_skipped(panel, cfg, tmp_path, monkeypat
     cfg.eval.min_train_events = 10_000
     res = run_walk_forward(panel, cfg, verbose=False)
     assert all(f.get("skipped") for f in res["folds"]) and "pooled" not in res
+
+
+def test_case_study_runs_on_synthetic_failure(panel, cfg, tmp_path, monkeypatch):
+    """The SVB case-study code path, pointed at a synthetic bank that fails."""
+    from systemic_risk.evaluation.svb_case_study import run_svb_case_study
+    monkeypatch.setattr(cfg.data, "cache_dir", str(tmp_path))
+    _small(cfg, panel)
+    i = max((k for k, f in enumerate(panel.failure_dates) if f), key=lambda k: panel.failure_dates[k])
+    t_fail = panel.date_index(panel.failure_dates[i])
+    cs = cfg.case_study
+    cs.target_ticker, cs.failure_date = panel.tickers[i], panel.failure_dates[i]
+    cs.eval_start, cs.eval_end = str(panel.dates[t_fail - 40].date()), str(panel.dates[t_fail - 1].date())
+    cs.attention_baseline_days = 30
+    res = run_svb_case_study(panel, cfg, out_dir=str(tmp_path / "cs"), verbose=True)
+    assert set(res["models"]) == {"gnn", "camels_composite", "camels_logit", "feature_logit"}
+    assert res["attention_shift"]["rule"] in {"concentration", "neighbor_share"}
+    for f in ("svb_results.json", "svb_trajectory.csv", "svb_trajectory.png"):
+        assert (tmp_path / "cs" / f).exists()

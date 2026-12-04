@@ -41,6 +41,7 @@ import pandas as pd
 from systemic_risk.config import Config
 from systemic_risk.data.panel import BARS_PER_DAY, Panel
 from systemic_risk.evaluation.attention_shift import detect_shift
+from systemic_risk.evaluation.walk_forward import split_indices
 from systemic_risk.evaluation.metrics import alarm_run_start, safe_auc, threshold_at_fpr
 from systemic_risk.graph.snapshots import SnapshotGraphs, make_batch, window_ends
 from systemic_risk.models.gat_gru import MCDropoutPredictor
@@ -62,9 +63,8 @@ def run_svb_case_study(panel: Panel, cfg: Config, out_dir: str = "outputs/svb_ca
     eval_hi = panel.date_index(cs.eval_end) + 1                  # inclusive of eval_end
     t_fail = panel.date_index(cs.failure_date)                   # first trading day on/after the closure
 
-    pre_end = eval_lo - emb
-    val_start = int(pre_end - ev.val_fraction * pre_end)
-    fit_end = val_start - emb
+    # Same event-based validation placement as every walk-forward fold.
+    fit_end, val_start, pre_end = split_indices(panel, cfg, eval_lo)
     if verbose:
         print(f"SVB case study: fit through {panel.dates[fit_end - 1].date()}, validate "
               f"{panel.dates[val_start].date()}..{panel.dates[pre_end - 1].date()}, evaluate "

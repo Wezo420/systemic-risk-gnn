@@ -202,7 +202,14 @@ class EvalConfig:
     # test_starts[k] (minus an embargo) and tests on [test_starts[k],
     # test_starts[k+1]). Out-of-sample predictions from every fold are
     # pooled into ONE AUC-ROC.
-    test_starts: Tuple[str, ...] = ("2008-01-02", "2010-01-04", "2013-01-02", "2016-01-04",
+    #
+    # The panel starts in 2005 and its first distress events after 2006 are
+    # the mid-2008 regional-bank crashes. A fold needs >= min_train_events
+    # events in its FIT window (see below), which first holds for a test
+    # start of July 2009, so the 2008-H1 2009 crisis peak is training data for
+    # every fold and is never scored out of sample. This schedule was fixed
+    # from event counts in the training labels, before any model was run.
+    test_starts: Tuple[str, ...] = ("2009-07-01", "2011-01-03", "2013-01-02", "2016-01-04",
                                     "2019-01-02", "2021-01-04", "2023-01-03")
     test_end: str = "2024-12-31"
     # Gap between the last training label and the first test day: labels
@@ -214,9 +221,15 @@ class EvalConfig:
     # from a window without any. This rule depends only on training labels,
     # never on test outcomes, and skipped folds are listed in the report.
     min_train_events: int = 5
-    # Last fraction of each fold's training span used for early stopping /
-    # hyper-parameter selection (never the test span).
-    val_fraction: float = 0.2
+    # Validation slice used for early stopping, hyper-parameter selection and
+    # alarm-threshold calibration (never the test span). Distress is
+    # concentrated in a few crises, so a slice defined as a fixed share of
+    # TIME often contains no positive label at all (e.g. 2016-2018). The
+    # slice is therefore defined by EVENTS: it starts just before the
+    # `val_events` most recent pre-test distress events (bank-level), so every
+    # validation slice contains the most recent crisis and training keeps as
+    # much history as possible. Only labels dated before the test are used.
+    val_events: int = 5
 
     # Alarm thresholds for lead-time analysis are chosen on VALIDATION data
     # so that each model raises false alarms on the same fraction of
@@ -234,11 +247,17 @@ class EvalConfig:
     # fold's validation slice; the candidate with the best validation AUPRC
     # is the only one ever applied to the test period. Keys are
     # "<section>.<field>" overrides of this config; {} = the defaults above.
+    #
+    # The candidates were chosen from a validation-only exploration (no test
+    # period scored): with ~500 positive bank-days concentrated in a few
+    # crises, the default network over-fits within a few epochs, so stronger
+    # dropout / weight decay and a smaller network are included.
     tuning_grid: Tuple[dict, ...] = (
         {},
-        {"model.dropout": 0.3, "train.weight_decay": 1e-3},
-        {"model.gat_hidden": 16, "model.gru_hidden": 32},
-        {"train.learning_rate": 3e-4},
+        {"model.dropout": 0.5, "train.weight_decay": 1e-2},
+        {"model.gat_hidden": 16, "model.gru_hidden": 32, "model.mlp_hidden": 16,
+         "model.dropout": 0.5, "train.weight_decay": 1e-2},
+        {"train.learning_rate": 3e-4, "model.dropout": 0.5, "train.weight_decay": 1e-2},
     )
 
 

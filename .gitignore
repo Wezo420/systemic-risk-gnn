@@ -1,10 +1,28 @@
+# Python
 __pycache__/
-*.pyc
-.env
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Environments and secrets -- never commit
 venv/
+.venv/
+.env
+.env.*
+!.env.example
+
+# Data caches, model checkpoints, run outputs (all reproducible from code)
 data_cache/
 checkpoints/
 outputs/
 *.pt
 *.npz
+*.parquet
+
+# OS / editors
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/

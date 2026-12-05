@@ -113,3 +113,26 @@ def test_posthoc_flag_redirects_output_and_labels_run():
         argparse.ArgumentParser.parse_args = orig
     assert seen["s"] == 5 and seen["note"].startswith("POST-HOC")
     assert "posthoc_weekly_graph" in seen["out"].replace("\\", "/")
+
+
+def test_multi_seed_reports_every_seed(panel, cfg, tmp_path, monkeypatch):
+    """Seed-robustness run: every seed is kept and summarised; nothing is selected."""
+    from systemic_risk.evaluation.multi_seed import run_multi_seed
+    monkeypatch.setattr(cfg.data, "cache_dir", str(tmp_path))
+    _small(cfg, panel)
+    d = panel.dates
+    cfg.eval.crisis_holdout = (str(d[400].date()), str(d[560].date()))
+    i = max((k for k, f in enumerate(panel.failure_dates) if f), key=lambda k: panel.failure_dates[k])
+    t_fail = panel.date_index(panel.failure_dates[i])
+    cs = cfg.case_study
+    cs.target_ticker, cs.failure_date = panel.tickers[i], panel.failure_dates[i]
+    cs.eval_start, cs.eval_end = str(d[t_fail - 40].date()), str(d[t_fail - 1].date())
+    cs.attention_baseline_days = 30
+    res = run_multi_seed(panel, cfg, [1, 2], out_dir=str(tmp_path / "ms"), verbose=False)
+    assert [r["seed"] for r in res["per_seed"]] == [1, 2]
+    s = res["summary"]["pooled_auc_gnn"]
+    assert s["min"] <= s["mean"] <= s["max"]
+    assert res["summary"]["pooled_auc_camels_logit"]["std"] == 0.0     # baselines do not depend on the seed
+    assert (tmp_path / "ms" / "multi_seed_summary.md").exists()
+    again = run_multi_seed(panel, cfg, [1, 2], out_dir=str(tmp_path / "ms"), verbose=False)   # resumable
+    assert again["per_seed"] == res["per_seed"]

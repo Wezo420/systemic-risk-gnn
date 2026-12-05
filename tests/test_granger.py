@@ -22,7 +22,10 @@ def test_f_test_matches_statsmodels(lag):
     sm = pytest.importorskip("statsmodels.tsa.stattools")
     x, y = _lead_lag(beta=0.1)
     f, p, _ = granger_f_test(y, x, lag, min_obs=10)
-    ref = sm.grangercausalitytests(np.column_stack([y, x]), maxlag=[lag], verbose=False)[lag][0]["ssr_ftest"]
+    # statsmodels >= 0.15 removed the (previously deprecated) `verbose` argument.
+    import inspect
+    kw = {"verbose": False} if "verbose" in inspect.signature(sm.grangercausalitytests).parameters else {}
+    ref = sm.grangercausalitytests(np.column_stack([y, x]), maxlag=[lag], **kw)[lag][0]["ssr_ftest"]
     assert f == pytest.approx(ref[0], rel=1e-8)
     assert p == pytest.approx(ref[1], rel=1e-6, abs=1e-12)
 
@@ -93,3 +96,28 @@ def test_screen_uses_training_slice_and_keeps_pillar_minimum(panel, cfg):
     pillars2["market"][:, 600:] = 0.0
     sel2, _ = screen_features(pillars2, panel.feature_names, panel.distress_proxy, slice(0, 500), cfg.granger)
     assert sel2 == sel
+
+
+def test_aggregate_returns_weekly_blocks_aligned_to_end():
+    from systemic_risk.features.granger import aggregate_returns
+    r = np.arange(12, dtype=float)[None, :].repeat(2, 0)
+    r[1, 3] = np.nan
+    w = aggregate_returns(r, 5)                       # 12 bars -> 2 full weeks, first 2 bars dropped
+    assert w.shape == (2, 2)
+    assert w[0].tolist() == [sum(range(2, 7)), sum(range(7, 12))]
+    assert np.isnan(w[1, 0]) and w[1, 1] == sum(range(7, 12))   # incomplete week stays missing
+    assert aggregate_returns(r, 1) is r
+
+
+def test_weekly_graph_only_uses_past_returns():
+    from systemic_risk.features.granger import dynamic_granger_graphs
+    rng = np.random.default_rng(0)
+    returns = rng.normal(size=(4, 900)) * 0.01
+    cfg = GrangerConfig(edge_sampling_days=5, edge_window_days=400, edge_fdr=False, edge_recompute_days=100)
+    base = dynamic_granger_graphs(returns, cfg)
+    future = returns.copy()
+    future[:, 600:] = rng.normal(size=(4, 300))      # change only the future
+    alt = dynamic_granger_graphs(future, cfg)
+    for a, b in zip(base, alt):
+        if a.start <= 600:
+            assert np.array_equal(np.nan_to_num(a.pvalues, nan=-1), np.nan_to_num(b.pvalues, nan=-1))

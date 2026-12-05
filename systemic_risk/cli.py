@@ -5,8 +5,15 @@ Command-line entry point (installed as ``systemic-risk``).
 
     systemic-risk build-panel [--rebuild] [--frequency 1d|1h]
     systemic-risk walk-forward    # pooled out-of-sample benchmark vs CAMELS baselines
+    systemic-risk crisis-2008     # supplementary 2007-09 crisis hold-out (trained on later data)
     systemic-risk svb             # retrospective SVB case study
     systemic-risk demo            # whole pipeline on a synthetic panel (no API keys)
+    systemic-risk xai-brief --results-dir results   # LLM narrative of SAVED SVB results (GROQ_API_KEY)
+
+`--posthoc-weekly-graph` re-runs any command with the weekly Granger graph
+(config.POSTHOC_WEEKLY_GRAPH). That specification was chosen AFTER the test
+periods had been scored, so its outputs go to a separate, clearly labelled
+directory and must be reported as post-hoc.
 
 `build-panel` needs TIINGO_API_KEY in `.env` (see .env.example); every other
 data source used by the core pipeline is keyless. `--xai-brief` on `svb`
@@ -18,7 +25,18 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from systemic_risk.config import get_config
+from systemic_risk.config import POSTHOC_WEEKLY_GRAPH, get_config
+
+POSTHOC_NOTE = ("POST-HOC RE-RUN: graph specification config.POSTHOC_WEEKLY_GRAPH (weekly returns, 3-year window, "
+                "per-pair p<0.05) was chosen after the original test periods had been scored; not a pre-registered "
+                "out-of-sample result.")
+
+
+def _print_text(text: str) -> None:
+    """Print LLM output safely on consoles without UTF-8 (e.g. Windows cp1252)."""
+    import sys
+    enc = sys.stdout.encoding or "utf-8"
+    print(text.encode(enc, errors="replace").decode(enc, errors="replace"))
 
 
 def _apply_overrides(cfg, args) -> None:
@@ -32,6 +50,13 @@ def _apply_overrides(cfg, args) -> None:
         cfg.model.mc_passes = args.mc_passes
     if getattr(args, "no_tune", False):
         cfg.eval.tuning_grid = ({},)          # defaults only, no nested selection
+    if getattr(args, "posthoc_weekly_graph", False):
+        for key, value in POSTHOC_WEEKLY_GRAPH.items():
+            section, name = key.split(".")
+            setattr(getattr(cfg, section), name, value)
+        cfg.eval.run_note = POSTHOC_NOTE
+        if args.out == args.out_default:      # never overwrite the pre-registered outputs
+            args.out = str(Path(args.out).parent / "posthoc_weekly_graph" / Path(args.out).name)
 
 
 def cmd_build_panel(args) -> None:
@@ -53,6 +78,15 @@ def cmd_walk_forward(args) -> None:
     run_walk_forward(load_or_build_panel(cfg), cfg, out_dir=args.out, folds=folds)
 
 
+def cmd_crisis_2008(args) -> None:
+    from systemic_risk.data.panel import load_or_build_panel
+    from systemic_risk.evaluation.walk_forward import holdout_boundaries, run_walk_forward
+    cfg = get_config()
+    _apply_overrides(cfg, args)
+    panel = load_or_build_panel(cfg)
+    run_walk_forward(panel, cfg, out_dir=args.out, fold_specs=holdout_boundaries(panel, cfg), label="crisis_2008")
+
+
 def cmd_svb(args) -> None:
     from systemic_risk.data.panel import load_or_build_panel
     from systemic_risk.evaluation.svb_case_study import run_svb_case_study
@@ -63,7 +97,21 @@ def cmd_svb(args) -> None:
         from systemic_risk.extras.groq_xai_agent import generate_case_study_brief
         brief = generate_case_study_brief(results)
         (Path(args.out) / "svb_brief.md").write_text(brief, encoding="utf-8")
-        print("\n" + brief)
+        _print_text("\n" + brief)
+
+
+def cmd_xai_brief(args) -> None:
+    """Narrate an existing svb_results.json without re-running (and so re-scoring) the case study."""
+    import json
+    from systemic_risk.extras.groq_xai_agent import generate_case_study_brief
+    d = Path(args.results_dir)
+    results = json.loads((d / "svb_results.json").read_text(encoding="utf-8"))
+    results["output_dir"] = str(d)            # svb_trajectory.csv sits next to the JSON
+    brief = generate_case_study_brief(results, as_of=args.as_of)
+    if results.get("run_note"):
+        brief = f"> {results['run_note']}\n\n" + brief
+    (d / "svb_brief.md").write_text(brief, encoding="utf-8")
+    _print_text(brief)
 
 
 def cmd_demo(args) -> None:
@@ -96,7 +144,10 @@ def main(argv=None) -> None:
         p.add_argument("--mc-passes", type=int)
         p.add_argument("--no-tune", action="store_true",
                        help="skip nested validation selection over EvalConfig.tuning_grid (defaults only)")
+        p.add_argument("--posthoc-weekly-graph", action="store_true",
+                       help="use config.POSTHOC_WEEKLY_GRAPH (post-hoc; written to a separate labelled directory)")
         p.add_argument("--out", default=out_default)
+        p.set_defaults(out_default=out_default)
 
     p = sub.add_parser("build-panel", help="download/cache all four pillars and assemble the panel")
     common(p, "outputs")
@@ -108,10 +159,19 @@ def main(argv=None) -> None:
     p.add_argument("--folds", help="comma-separated fold numbers (default: all)")
     p.set_defaults(func=cmd_walk_forward)
 
+    p = sub.add_parser("crisis-2008", help="supplementary 2007-09 crisis hold-out, trained on post-crisis data")
+    common(p, "outputs/crisis_2008")
+    p.set_defaults(func=cmd_crisis_2008)
+
     p = sub.add_parser("svb", help="retrospective SVB case study")
     common(p, "outputs/svb_case_study")
     p.add_argument("--xai-brief", action="store_true", help="optional Groq LLM narrative (needs GROQ_API_KEY)")
     p.set_defaults(func=cmd_svb)
+
+    p = sub.add_parser("xai-brief", help="Groq LLM narrative of saved SVB results (needs GROQ_API_KEY)")
+    p.add_argument("--results-dir", default="results", help="folder holding svb_results.json + svb_trajectory.csv")
+    p.add_argument("--as-of", help="trajectory date to narrate (default: last evaluated day)")
+    p.set_defaults(func=cmd_xai_brief)
 
     p = sub.add_parser("demo", help="synthetic end-to-end run, no API keys needed")
     common(p, "outputs/demo")

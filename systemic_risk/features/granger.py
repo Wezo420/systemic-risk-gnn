@@ -158,20 +158,43 @@ def edges_from_pvalues(pvals: np.ndarray, cfg: GrangerConfig) -> np.ndarray:
     return adj
 
 
+def aggregate_returns(returns: np.ndarray, block: int) -> np.ndarray:
+    """Sum log returns over non-overlapping blocks of `block` bars, aligned to the LAST column.
+
+    Alignment to the end means the most recent bar always lands in a full
+    block (leftover bars at the start are dropped). A block with any missing
+    bar is missing, so a bank's first/last partial week is never mixed in.
+    """
+    if block <= 1:
+        return returns
+    n, t_len = returns.shape
+    k = t_len // block
+    if k == 0:
+        return np.zeros((n, 0))
+    r = returns[:, t_len - k * block:].reshape(n, k, block)
+    return r.sum(axis=2)          # NaN propagates: incomplete blocks stay NaN
+
+
 def dynamic_granger_graphs(returns: np.ndarray, cfg: GrangerConfig, bars_per_day: int = 1,
                            verbose: bool = False) -> List[GraphPeriod]:
-    """Sequence of graphs covering the whole panel; graph for [s, s+stride) uses only returns[:, s-window:s]."""
+    """Sequence of graphs covering the whole panel; graph for [s, s+stride) uses only returns[:, s-window:s].
+
+    With `edge_sampling_days` > 1 the trailing window is first aggregated
+    into non-overlapping multi-day returns (e.g. weekly), still using only
+    data before `s`.
+    """
     n, t_len = returns.shape
     window = cfg.edge_window_days * bars_per_day
     stride = cfg.edge_recompute_days * bars_per_day
-    min_obs = max(30, window // 4)
+    block = max(1, cfg.edge_sampling_days * bars_per_day)
+    min_obs = max(30, (window // block) // 4)       # counted in (aggregated) observations
     periods: List[GraphPeriod] = []
     # Before a full trailing window exists, use whatever history there is
     # (at least min_obs); before that the graph is empty (self-loops only).
     start = 0
     while start < t_len:
         end = min(start + stride, t_len)
-        hist = returns[:, max(0, start - window):start]
+        hist = aggregate_returns(returns[:, max(0, start - window):start], block)
         if hist.shape[1] >= min_obs:
             pvals = pairwise_granger_pvalues(hist, cfg.edge_lag, min_obs)
             adj = edges_from_pvalues(pvals, cfg)

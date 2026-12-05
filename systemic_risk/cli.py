@@ -7,6 +7,7 @@ Command-line entry point (installed as ``systemic-risk``).
     systemic-risk walk-forward    # pooled out-of-sample benchmark vs CAMELS baselines
     systemic-risk crisis-2008     # supplementary 2007-09 crisis hold-out (trained on later data)
     systemic-risk svb             # retrospective SVB case study
+    systemic-risk multi-seed --seeds 42,1,2,3   # seed-robustness of all three evaluations
     systemic-risk demo            # whole pipeline on a synthetic panel (no API keys)
     systemic-risk xai-brief --results-dir results   # LLM narrative of SAVED SVB results (GROQ_API_KEY)
 
@@ -87,6 +88,15 @@ def cmd_crisis_2008(args) -> None:
     run_walk_forward(panel, cfg, out_dir=args.out, fold_specs=holdout_boundaries(panel, cfg), label="crisis_2008")
 
 
+def cmd_multi_seed(args) -> None:
+    from systemic_risk.data.panel import load_or_build_panel
+    from systemic_risk.evaluation.multi_seed import run_multi_seed
+    cfg = get_config()
+    _apply_overrides(cfg, args)
+    seeds = [int(s) for s in args.seeds.split(",")]
+    run_multi_seed(load_or_build_panel(cfg), cfg, seeds, out_dir=args.out)
+
+
 def cmd_svb(args) -> None:
     from systemic_risk.data.panel import load_or_build_panel
     from systemic_risk.evaluation.svb_case_study import run_svb_case_study
@@ -162,6 +172,12 @@ def main(argv=None) -> None:
     p = sub.add_parser("crisis-2008", help="supplementary 2007-09 crisis hold-out, trained on post-crisis data")
     common(p, "outputs/crisis_2008")
     p.set_defaults(func=cmd_crisis_2008)
+
+    p = sub.add_parser("multi-seed", help="re-run all evaluations for several GNN seeds; report mean/std/range")
+    common(p, "outputs/multi_seed")
+    p.add_argument("--seeds", default="42,1,2,3,4,5,6,7,8,9",
+                   help="comma-separated seeds (42 = the pre-registered default)")
+    p.set_defaults(func=cmd_multi_seed)
 
     p = sub.add_parser("svb", help="retrospective SVB case study")
     common(p, "outputs/svb_case_study")

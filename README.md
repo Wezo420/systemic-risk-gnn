@@ -231,13 +231,55 @@ forecast, because the model has seen how later crises unfolded.
   distress was a market-wide collapse in which almost every bank crashed
   within the same few weeks (October 2008, January 2009).
 
+### Seed robustness (10 seeds)
+
+How much of the above depends on the GNN's random seed?
+`systemic-risk multi-seed` re-ran tier 1 and tier 2 (walk-forward, 2007–09
+hold-out and SVB) with seeds 42 and 1–9. The settings, graph and data were
+identical, and so were the CAMELS / logit baselines, which do not depend on
+the seed. Every seed is reported and none was selected
+([`results/multi_seed/`](results/multi_seed/)). Seed 42, the published run,
+reproduced its tier-1/2 numbers. The only difference was 0.844 instead of
+0.852 on the 2009–10 fold, from GPU non-determinism.
+
+| GNN metric | Seed 42 (published) | Mean ± sd over 10 seeds | Range |
+|---|---|---|---|
+| Pooled AUC 2009–2024 | 0.825 | 0.818 ± 0.043 | 0.730 – 0.877 |
+| AUC 2023–24 regional-bank crisis | 0.927 | **0.912 ± 0.026** | 0.866 – 0.949 |
+| AUC 2009-07–2010 | 0.852 | 0.875 ± 0.029 | 0.826 – 0.914 |
+| AUC 2019–20 (COVID) | 0.581 | 0.637 ± 0.036 | 0.581 – 0.695 |
+| AUC 2007–09 hold-out | 0.674 | **0.741 ± 0.067** | 0.624 – 0.837 |
+| 2007–09: GNN − CAMELS logit | +0.138 | **+0.204 ± 0.067** | +0.087 – +0.301 |
+| 2007–09: GNN − CAMELS composite | −0.055 | +0.011 ± 0.067 | −0.106 – +0.108 |
+| Mean lead advantage vs CAMELS composite (days) | −14.3 | −11.2 ± 2.5 | −14.4 – −7.8 |
+| Events warned ahead by the GNN (of 36) | 9 | 11.6 ± 3.4 | 8 – 19 |
+| SVB rank among ~45 banks on 9 March | #2 | median #2.5 | #2 – #15 |
+| SVB MC-Dropout mean on 9 March | 0.435 | 0.102 ± 0.121 | 0.022 – 0.435 |
+
+What holds across seeds and what does not:
+* **Robust.**
+  * 2023–24 AUC of about 0.91 (above 0.86 for every seed).
+  * The 2007–09 GNN beats the CAMELS logit for every seed.
+  * SVB is ranked #2–#3 the day before failure in 8 of 10 seeds.
+* **Robust, against the GNN.** CAMELS warned earlier on average for every
+  seed (by 8–14 days vs the composite). No seed produced an SVB alarm more
+  than one day ahead, or an attention shift.
+* **Not robust.** Seed 42 had the *highest* SVB probability of all seeds
+  (0.435; the median is about 0.07). The SVB evidence is therefore the
+  cross-sectional **rank**, not the probability level. Seed 42 was also
+  below average on the 2007–09 hold-out.
+
+Re-running test periods for several seeds is a robustness check, not a
+new test, so these figures do not replace the pre-registered seed-42
+numbers.
+
 ### What these results do and do not support
 
 | Statement | Supported? |
 |---|---|
 | Hybrid GAT + GRU over dynamic daily graph snapshots (intraday frequency configurable) | Yes: implemented and tested; backtests are daily |
 | 4-pillar pipeline (FinBERT on earnings calls, macro, market, capital ratios) constrained by Granger causality | Yes: features screened by a panel Granger test per fold; edges are Granger-causal |
-| ~92% AUC-ROC on crisis detection | Only for the **2023–24 regional-bank crisis fold (0.927)**. Pooled 2009–2024 AUC is **0.825**, not significantly different from a CAMELS logit. On the **2007–09 crisis** hold-out it is **0.674** |
+| ~92% AUC-ROC on crisis detection | Only for the **2023–24 regional-bank crisis fold**: 0.927 for seed 42, **0.912 ± 0.026 over 10 seeds**. Pooled 2009–2024 AUC is **0.825** (0.818 ± 0.043 over seeds), not significantly different from a CAMELS logit. On the **2007–09 crisis** hold-out it is **0.674** (0.741 ± 0.067 over seeds) |
 | 7–10 day early-warning advantage over CAMELS triggers | **No.** CAMELS warned earlier on average, both 2009–2024 and in 2007–09. The GNN warned 1–8 days earlier only in the COVID shock, where CAMELS did not warn at all. In 2023–24, CAMELS's earlier warnings came with a 23–39% test false-alarm rate (see the caveat above) |
 | SVB risk trajectory detected 8 days before failure via attention shifts and MC Dropout | **No** as an alarm. SVB was consistently among the highest-ranked banks, and the MC-Dropout mean rose into the failure, but no threshold crossing or attention shift occurred |
 
@@ -318,6 +360,8 @@ systemic-risk build-panel   # downloads and caches the four pillars (first run ~
 systemic-risk walk-forward  # outputs/walk_forward/  (pooled AUC, lead times, per-fold reports)
 systemic-risk svb           # outputs/svb_case_study/ (trajectory CSV/PNG, attention shift)
 systemic-risk crisis-2008   # outputs/crisis_2008/   (2007-09 hold-out, trained on later data)
+systemic-risk multi-seed --seeds 42,1,2,3,4,5,6,7,8,9   # seed robustness of all three
+                            # (resumable; run seed groups as parallel processes to fill the GPU)
 
 systemic-risk walk-forward --posthoc-weekly-graph   # POST-HOC graph spec; writes to
                             # outputs/posthoc_weekly_graph/... and labels every results file

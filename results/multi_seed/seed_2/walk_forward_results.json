@@ -1,0 +1,4318 @@
+{
+ "evaluation": "walk_forward",
+ "run_note": "",
+ "config": {
+  "data": {
+   "start_date": "2005-01-03",
+   "end_date": "2024-12-31",
+   "frequency": "1d",
+   "cache_dir": "data_cache",
+   "call_report_lag_days": 45,
+   "transcript_lag_days": 1,
+   "daily_macro_lag_days": 1,
+   "weekly_macro_lag_days": 7,
+   "bis_credit_gap_lag_days": 120,
+   "min_history_days": 60,
+   "short_window": 20,
+   "long_window": 60,
+   "drawdown_window": 252
+  },
+  "labels": {
+   "horizon_days": 10,
+   "crash_drawdown": 0.4,
+   "event_merge_days": 60
+  },
+  "granger": {
+   "edge_lag": 1,
+   "edge_alpha": 0.05,
+   "edge_fdr": true,
+   "edge_window_days": 252,
+   "edge_sampling_days": 1,
+   "edge_recompute_days": 21,
+   "max_parents": 8,
+   "feature_lag": 2,
+   "feature_alpha": 0.05,
+   "min_features_per_pillar": 1,
+   "min_obs_per_bank": 40
+  },
+  "model": {
+   "in_channels": 28,
+   "gat_hidden": 32,
+   "gat_heads": 4,
+   "gat_layers": 2,
+   "gru_hidden": 64,
+   "mlp_hidden": 32,
+   "dropout": 0.2,
+   "mc_passes": 50
+  },
+  "train": {
+   "sequence_length": 20,
+   "epochs": 40,
+   "batch_windows": 32,
+   "learning_rate": 0.001,
+   "weight_decay": 0.0001,
+   "grad_clip_norm": 1.0,
+   "early_stopping_patience": 6,
+   "max_pos_weight": 50.0,
+   "seed": 2,
+   "device": "cuda",
+   "train_stride": 2
+  },
+  "eval": {
+   "test_starts": [
+    "2009-07-01",
+    "2011-01-03",
+    "2013-01-02",
+    "2016-01-04",
+    "2019-01-02",
+    "2021-01-04",
+    "2023-01-03"
+   ],
+   "test_end": "2024-12-31",
+   "embargo_days": 10,
+   "min_train_events": 5,
+   "val_events": 5,
+   "alarm_fpr": 0.05,
+   "lead_lookback_days": 60,
+   "alarm_gap_tolerance": 2,
+   "bootstrap_samples": 1000,
+   "bootstrap_block_days": 20,
+   "crisis_holdout": [
+    "2007-07-02",
+    "2009-06-30"
+   ],
+   "run_note": "",
+   "tuning_grid": [
+    {},
+    {
+     "model.dropout": 0.5,
+     "train.weight_decay": 0.01
+    },
+    {
+     "model.gat_hidden": 16,
+     "model.gru_hidden": 32,
+     "model.mlp_hidden": 16,
+     "model.dropout": 0.5,
+     "train.weight_decay": 0.01
+    },
+    {
+     "train.learning_rate": 0.0003,
+     "model.dropout": 0.5,
+     "train.weight_decay": 0.01
+    }
+   ]
+  },
+  "case_study": {
+   "target_ticker": "SIVB",
+   "failure_date": "2023-03-10",
+   "eval_start": "2023-01-03",
+   "eval_end": "2023-03-09",
+   "attention_baseline_days": 60,
+   "attention_z_threshold": 2.0,
+   "attention_min_consecutive": 2
+  }
+ },
+ "folds": [
+  {
+   "fold": 1,
+   "fit_start": 0,
+   "fit_end": 999,
+   "val_start": 1009,
+   "val_end": 1121,
+   "test_start": 1131,
+   "test_end": 1511,
+   "test_period": "2009-07-01..2010-12-31",
+   "val_period": "2009-01-06..2009-06-16",
+   "train_events": 20,
+   "best_epoch": 1,
+   "selected_features": {
+    "capital": [
+     "total_capital_ratio",
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "nim",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "asset_growth_yoy"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "drawdown_252d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "volume_z_60d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "baa_spread",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi",
+     "credit_to_gdp_gap"
+    ],
+    "sentiment": [
+     "sent_mean"
+    ]
+   },
+   "selected_params": {},
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 1,
+     "val_auprc": 0.08699830747397741
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 7,
+     "val_auprc": 0.06589606900945671
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 1,
+     "val_auprc": 0.06453053981661522
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 21,
+     "val_auprc": 0.08101708572573393
+    }
+   ],
+   "n_features": 33,
+   "val": {
+    "gnn": {
+     "auroc": 0.7031455121468472,
+     "auprc": 0.119288535902245,
+     "positives": 311
+    },
+    "camels_composite": {
+     "auroc": 0.6160167896220246,
+     "auprc": 0.08307362151782083,
+     "positives": 311
+    },
+    "camels_logit": {
+     "auroc": 0.6264277760018722,
+     "auprc": 0.13028989202258245,
+     "positives": 311
+    },
+    "feature_logit": {
+     "auroc": 0.7060834174276945,
+     "auprc": 0.16258638461381905,
+     "positives": 311
+    }
+   },
+   "thresholds": {
+    "gnn": 0.5443742275238037,
+    "camels_composite": 1.1948085657427059,
+    "camels_logit": 0.999799472215273,
+    "feature_logit": 0.9809173412122995
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": 1.5541755496398193,
+     "pvalue": 0.06007127401538079,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 2.05098934254659,
+     "pvalue": 0.020133992312078047,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 7.192369245684419,
+     "pvalue": 3.1838269469977065e-13,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 11.99101198774712,
+     "pvalue": 1.980184522757819e-33,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 4.586881080975091,
+     "pvalue": 2.2495839022388505e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 6.519427278113216,
+     "pvalue": 3.528817300284681e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 3.9698482998335543,
+     "pvalue": 3.5959203012749724e-05,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": 0.832064317887823,
+     "pvalue": 0.20268632062130548,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 3.7883099083835083,
+     "pvalue": 7.583778912301709e-05,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 2.9484452897785043,
+     "pvalue": 0.0015968833234440353,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 4.543006648238546,
+     "pvalue": 2.772875089624635e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": -1.4063900860408647,
+     "pvalue": 0.9201958387242439,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 4.108543349405809,
+     "pvalue": 1.9908123797214467e-05,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 45.60444203487163,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 54.04219384023027,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 45.203989018995074,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 41.21908147889157,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 44.72816361290601,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 12.993372012019256,
+     "pvalue": 6.670832352761669e-39,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 6.29487752821934,
+     "pvalue": 1.5382132867227632e-10,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 24.15840400825368,
+     "pvalue": 3.0463918729249554e-129,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 24.177502245080728,
+     "pvalue": 1.9186178529257562e-129,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 3.274893035207931,
+     "pvalue": 0.0005285099404900128,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 37.30832637913619,
+     "pvalue": 6.013293152842826e-305,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 24.666638978752815,
+     "pvalue": 1.2199820575318482e-134,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 39.077676307019004,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 3.77583226463108,
+     "pvalue": 7.973714250758619e-05,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 71.32195954772787,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 9.955109750972035,
+     "pvalue": 1.197792027618549e-23,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 19.46820068785737,
+     "pvalue": 1.0216169330257204e-84,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 6.292667784236818,
+     "pvalue": 1.560278665128834e-10,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 16.186673585242055,
+     "pvalue": 3.131186069429499e-59,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": 2.3932975758658714,
+     "pvalue": 0.008348846148306326,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "pillar minimum (untestable: insufficient history)"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": 0.8724566997216894,
+     "auprc": 0.036773227921383746,
+     "false_alarm_rate": 0.0006304772712943698
+    },
+    "camels_composite": {
+     "auroc": 0.911397678042278,
+     "auprc": 0.05211098410041792,
+     "false_alarm_rate": 0.06525439757896728
+    },
+    "camels_logit": {
+     "auroc": 0.8740272636385744,
+     "auprc": 0.08096977350575786,
+     "false_alarm_rate": 0.10447008385347709
+    },
+    "feature_logit": {
+     "auroc": 0.7037117097642915,
+     "auprc": 0.06504584330914992,
+     "false_alarm_rate": 0.003719815900636782
+    },
+    "positives": 56,
+    "bank_days": 15917
+   }
+  },
+  {
+   "fold": 2,
+   "fit_start": 0,
+   "fit_end": 1128,
+   "val_start": 1138,
+   "val_end": 1501,
+   "test_start": 1511,
+   "test_end": 2013,
+   "test_period": "2011-01-03..2012-12-31",
+   "val_period": "2009-07-13..2010-12-16",
+   "train_events": 43,
+   "best_epoch": 8,
+   "selected_features": {
+    "capital": [
+     "tier1_leverage",
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "nim",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "asset_growth_yoy"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "baa_spread",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi",
+     "credit_to_gdp_gap"
+    ],
+    "sentiment": [
+     "sent_mean"
+    ]
+   },
+   "selected_params": {
+    "model.gat_hidden": 16,
+    "model.gru_hidden": 32,
+    "model.mlp_hidden": 16,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 1,
+     "val_auprc": 0.10807214185590186
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 2,
+     "val_auprc": 0.11171356033649206
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 8,
+     "val_auprc": 0.13204147258806567
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 5,
+     "val_auprc": 0.11392482142951245
+    }
+   ],
+   "n_features": 31,
+   "val": {
+    "gnn": {
+     "auroc": 0.9653280026893339,
+     "auprc": 0.08314989195695263,
+     "positives": 55
+    },
+    "camels_composite": {
+     "auroc": 0.9409427075829612,
+     "auprc": 0.09666707440976754,
+     "positives": 55
+    },
+    "camels_logit": {
+     "auroc": 0.9314928204389377,
+     "auprc": 0.18332559748311886,
+     "positives": 55
+    },
+    "feature_logit": {
+     "auroc": 0.854241703885127,
+     "auprc": 0.07253844536690733,
+     "positives": 55
+    }
+   },
+   "thresholds": {
+    "gnn": 0.49666258692741394,
+    "camels_composite": 1.0629572061416208,
+    "camels_logit": 0.9996528660448208,
+    "feature_logit": 0.12237569697577184
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": 1.670341553878206,
+     "pvalue": 0.04742590305994933,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 1.4517923315213497,
+     "pvalue": 0.07327967840045436,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 9.390277712346233,
+     "pvalue": 2.9921131500796753e-21,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.60593629572546,
+     "pvalue": 3.773443283045291e-22,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 5.483255439031827,
+     "pvalue": 2.0878469961852837e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 11.949749956078232,
+     "pvalue": 3.25604338094415e-33,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 4.823647762736742,
+     "pvalue": 7.04781271815354e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": 1.3338684109700896,
+     "pvalue": 0.09112349290438748,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 5.080256499828423,
+     "pvalue": 1.8846279472139965e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 4.60192703670143,
+     "pvalue": 2.0929992778821115e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 6.390329911564869,
+     "pvalue": 8.276411670960828e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": -0.1148405241052402,
+     "pvalue": 0.5457142360318599,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 5.255078650285084,
+     "pvalue": 7.398061332843442e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 29.334205404879217,
+     "pvalue": 1.9001401676527874e-189,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 35.620203799749845,
+     "pvalue": 3.409475107143757e-278,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 23.833757064960743,
+     "pvalue": 7.462866538867181e-126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 35.27895970542997,
+     "pvalue": 6.173119497832198e-273,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 36.05095408960349,
+     "pvalue": 6.662310223224156e-285,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 6.219299011025973,
+     "pvalue": 2.496904251179923e-10,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 0.8599049433997085,
+     "pvalue": 0.19492072165623126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 19.2879321784561,
+     "pvalue": 3.391629662695894e-83,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.11472056117508,
+     "pvalue": 2.912676655114854e-99,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.6236258432101524,
+     "pvalue": 0.2664366672316772,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 11.419029602577684,
+     "pvalue": 1.679820940759941e-30,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 15.289895830774647,
+     "pvalue": 4.464642871778418e-53,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 22.40679767850162,
+     "pvalue": 1.6893931000990617e-111,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 2.975355671188053,
+     "pvalue": 0.001463245120356241,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 56.64599479477897,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 2.349568120777931,
+     "pvalue": 0.009397602288409215,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 18.14673433302932,
+     "pvalue": 6.8132569211092395e-74,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 2.633866007440971,
+     "pvalue": 0.004220939761641426,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 9.298257622843494,
+     "pvalue": 7.138298286291473e-21,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": 6.649183732036027,
+     "pvalue": 1.473614545010053e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "pillar minimum (untestable: insufficient history)"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.00268220495745468
+    },
+    "camels_composite": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.004254532001479837
+    },
+    "camels_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.004254532001479837
+    },
+    "feature_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.0
+    },
+    "positives": 0,
+    "bank_days": 21624
+   }
+  },
+  {
+   "fold": 3,
+   "fit_start": 0,
+   "fit_end": 1128,
+   "val_start": 1138,
+   "val_end": 2003,
+   "test_start": 2013,
+   "test_end": 2769,
+   "test_period": "2013-01-02..2015-12-31",
+   "val_period": "2009-07-13..2012-12-14",
+   "train_events": 43,
+   "best_epoch": 8,
+   "selected_features": {
+    "capital": [
+     "tier1_leverage",
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "nim",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "asset_growth_yoy"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "baa_spread",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi",
+     "credit_to_gdp_gap"
+    ],
+    "sentiment": [
+     "sent_mean"
+    ]
+   },
+   "selected_params": {
+    "model.gat_hidden": 16,
+    "model.gru_hidden": 32,
+    "model.mlp_hidden": 16,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 1,
+     "val_auprc": 0.10385650644707592
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 9,
+     "val_auprc": 0.11187423963999468
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 8,
+     "val_auprc": 0.13072203024922754
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 5,
+     "val_auprc": 0.11066805137307253
+    }
+   ],
+   "n_features": 31,
+   "val": {
+    "gnn": {
+     "auroc": 0.9840333763900642,
+     "auprc": 0.08250843380149078,
+     "positives": 55
+    },
+    "camels_composite": {
+     "auroc": 0.968722501843521,
+     "auprc": 0.09440849075342785,
+     "positives": 55
+    },
+    "camels_logit": {
+     "auroc": 0.9635933069054088,
+     "auprc": 0.18129883407337088,
+     "positives": 55
+    },
+    "feature_logit": {
+     "auroc": 0.9396587135440638,
+     "auprc": 0.07252113488840296,
+     "positives": 55
+    }
+   },
+   "thresholds": {
+    "gnn": 0.2943823039531708,
+    "camels_composite": 0.808682403033977,
+    "camels_logit": 0.9922622740491028,
+    "feature_logit": 0.048088817859363024
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": 1.670341553878206,
+     "pvalue": 0.04742590305994933,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 1.4517923315213497,
+     "pvalue": 0.07327967840045436,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 9.390277712346233,
+     "pvalue": 2.9921131500796753e-21,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.60593629572546,
+     "pvalue": 3.773443283045291e-22,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 5.483255439031827,
+     "pvalue": 2.0878469961852837e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 11.949749956078232,
+     "pvalue": 3.25604338094415e-33,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 4.823647762736742,
+     "pvalue": 7.04781271815354e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": 1.3338684109700896,
+     "pvalue": 0.09112349290438748,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 5.080256499828423,
+     "pvalue": 1.8846279472139965e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 4.60192703670143,
+     "pvalue": 2.0929992778821115e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 6.390329911564869,
+     "pvalue": 8.276411670960828e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": -0.1148405241052402,
+     "pvalue": 0.5457142360318599,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 5.255078650285084,
+     "pvalue": 7.398061332843442e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 29.334205404879217,
+     "pvalue": 1.9001401676527874e-189,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 35.620203799749845,
+     "pvalue": 3.409475107143757e-278,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 23.833757064960743,
+     "pvalue": 7.462866538867181e-126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 35.27895970542997,
+     "pvalue": 6.173119497832198e-273,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 36.05095408960349,
+     "pvalue": 6.662310223224156e-285,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 6.219299011025973,
+     "pvalue": 2.496904251179923e-10,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 0.8599049433997085,
+     "pvalue": 0.19492072165623126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 19.2879321784561,
+     "pvalue": 3.391629662695894e-83,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.11472056117508,
+     "pvalue": 2.912676655114854e-99,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.6236258432101524,
+     "pvalue": 0.2664366672316772,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 11.419029602577684,
+     "pvalue": 1.679820940759941e-30,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 15.289895830774647,
+     "pvalue": 4.464642871778418e-53,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 22.40679767850162,
+     "pvalue": 1.6893931000990617e-111,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 2.975355671188053,
+     "pvalue": 0.001463245120356241,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 56.64599479477897,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 2.349568120777931,
+     "pvalue": 0.009397602288409215,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 18.14673433302932,
+     "pvalue": 6.8132569211092395e-74,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 2.633866007440971,
+     "pvalue": 0.004220939761641426,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 9.298257622843494,
+     "pvalue": 7.138298286291473e-21,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": 6.649183732036027,
+     "pvalue": 1.473614545010053e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "pillar minimum (untestable: insufficient history)"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.0
+    },
+    "camels_composite": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.007516554316053212
+    },
+    "camels_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.013183797649585396
+    },
+    "feature_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.0
+    },
+    "positives": 0,
+    "bank_days": 33526
+   }
+  },
+  {
+   "fold": 4,
+   "fit_start": 0,
+   "fit_end": 1128,
+   "val_start": 1138,
+   "val_end": 2759,
+   "test_start": 2769,
+   "test_end": 3523,
+   "test_period": "2016-01-04..2018-12-31",
+   "val_period": "2009-07-13..2015-12-16",
+   "train_events": 43,
+   "best_epoch": 8,
+   "selected_features": {
+    "capital": [
+     "tier1_leverage",
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "nim",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "asset_growth_yoy"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "baa_spread",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi",
+     "credit_to_gdp_gap"
+    ],
+    "sentiment": [
+     "sent_mean"
+    ]
+   },
+   "selected_params": {
+    "model.gat_hidden": 16,
+    "model.gru_hidden": 32,
+    "model.mlp_hidden": 16,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 1,
+     "val_auprc": 0.10381848922540508
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 9,
+     "val_auprc": 0.11133111702245126
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 8,
+     "val_auprc": 0.13069297657597512
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 5,
+     "val_auprc": 0.11064236230710543
+    }
+   ],
+   "n_features": 31,
+   "val": {
+    "gnn": {
+     "auroc": 0.9916487446848707,
+     "auprc": 0.08251616399464587,
+     "positives": 55
+    },
+    "camels_composite": {
+     "auroc": 0.9813999591094134,
+     "auprc": 0.09345258278586287,
+     "positives": 55
+    },
+    "camels_logit": {
+     "auroc": 0.9788044420634736,
+     "auprc": 0.18004812041870097,
+     "positives": 55
+    },
+    "feature_logit": {
+     "auroc": 0.9684345375352292,
+     "auprc": 0.07251980181998086,
+     "positives": 55
+    }
+   },
+   "thresholds": {
+    "gnn": 0.17329446971416473,
+    "camels_composite": 0.5774492687840831,
+    "camels_logit": 0.9833116421089374,
+    "feature_logit": 0.019110038446460767
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": 1.670341553878206,
+     "pvalue": 0.04742590305994933,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 1.4517923315213497,
+     "pvalue": 0.07327967840045436,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 9.390277712346233,
+     "pvalue": 2.9921131500796753e-21,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.60593629572546,
+     "pvalue": 3.773443283045291e-22,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 5.483255439031827,
+     "pvalue": 2.0878469961852837e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 11.949749956078232,
+     "pvalue": 3.25604338094415e-33,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 4.823647762736742,
+     "pvalue": 7.04781271815354e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": 1.3338684109700896,
+     "pvalue": 0.09112349290438748,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 5.080256499828423,
+     "pvalue": 1.8846279472139965e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 4.60192703670143,
+     "pvalue": 2.0929992778821115e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 6.390329911564869,
+     "pvalue": 8.276411670960828e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": -0.1148405241052402,
+     "pvalue": 0.5457142360318599,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 5.255078650285084,
+     "pvalue": 7.398061332843442e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 29.334205404879217,
+     "pvalue": 1.9001401676527874e-189,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 35.620203799749845,
+     "pvalue": 3.409475107143757e-278,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 23.833757064960743,
+     "pvalue": 7.462866538867181e-126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 35.27895970542997,
+     "pvalue": 6.173119497832198e-273,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 36.05095408960349,
+     "pvalue": 6.662310223224156e-285,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 6.219299011025973,
+     "pvalue": 2.496904251179923e-10,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 0.8599049433997085,
+     "pvalue": 0.19492072165623126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 19.2879321784561,
+     "pvalue": 3.391629662695894e-83,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.11472056117508,
+     "pvalue": 2.912676655114854e-99,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.6236258432101524,
+     "pvalue": 0.2664366672316772,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 11.419029602577684,
+     "pvalue": 1.679820940759941e-30,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 15.289895830774647,
+     "pvalue": 4.464642871778418e-53,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 22.40679767850162,
+     "pvalue": 1.6893931000990617e-111,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 2.975355671188053,
+     "pvalue": 0.001463245120356241,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 56.64599479477897,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 2.349568120777931,
+     "pvalue": 0.009397602288409215,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 18.14673433302932,
+     "pvalue": 6.8132569211092395e-74,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 2.633866007440971,
+     "pvalue": 0.004220939761641426,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 9.298257622843494,
+     "pvalue": 7.138298286291473e-21,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": 6.649183732036027,
+     "pvalue": 1.473614545010053e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "pillar minimum (untestable: insufficient history)"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.000618921308576481
+    },
+    "camels_composite": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.010197465369879163
+    },
+    "camels_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.0
+    },
+    "feature_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.012938402593575007
+    },
+    "positives": 0,
+    "bank_days": 33930
+   }
+  },
+  {
+   "fold": 5,
+   "fit_start": 0,
+   "fit_end": 1128,
+   "val_start": 1138,
+   "val_end": 3513,
+   "test_start": 3523,
+   "test_end": 4028,
+   "test_period": "2019-01-02..2020-12-31",
+   "val_period": "2009-07-13..2018-12-14",
+   "train_events": 43,
+   "best_epoch": 8,
+   "selected_features": {
+    "capital": [
+     "tier1_leverage",
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "nim",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "asset_growth_yoy"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "baa_spread",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi",
+     "credit_to_gdp_gap"
+    ],
+    "sentiment": [
+     "sent_mean"
+    ]
+   },
+   "selected_params": {
+    "model.gat_hidden": 16,
+    "model.gru_hidden": 32,
+    "model.mlp_hidden": 16,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 1,
+     "val_auprc": 0.10375722910411599
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 9,
+     "val_auprc": 0.11148991225913477
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 8,
+     "val_auprc": 0.1306451130228933
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 5,
+     "val_auprc": 0.1105808235902492
+    }
+   ],
+   "n_features": 31,
+   "val": {
+    "gnn": {
+     "auroc": 0.9943430504073214,
+     "auprc": 0.08249053878999767,
+     "positives": 55
+    },
+    "camels_composite": {
+     "auroc": 0.9867023727251786,
+     "auprc": 0.0932523889989115,
+     "positives": 55
+    },
+    "camels_logit": {
+     "auroc": 0.9857072801267688,
+     "auprc": 0.18004812041870094,
+     "positives": 55
+    },
+    "feature_logit": {
+     "auroc": 0.9739925167361242,
+     "auprc": 0.071681225520201,
+     "positives": 55
+    }
+   },
+   "thresholds": {
+    "gnn": 0.13131313025951385,
+    "camels_composite": 0.4782822383272655,
+    "camels_logit": 0.96265734006736,
+    "feature_logit": 0.013108985474902558
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": 1.670341553878206,
+     "pvalue": 0.04742590305994933,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 1.4517923315213497,
+     "pvalue": 0.07327967840045436,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 9.390277712346233,
+     "pvalue": 2.9921131500796753e-21,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.60593629572546,
+     "pvalue": 3.773443283045291e-22,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 5.483255439031827,
+     "pvalue": 2.0878469961852837e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 11.949749956078232,
+     "pvalue": 3.25604338094415e-33,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 4.823647762736742,
+     "pvalue": 7.04781271815354e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": 1.3338684109700896,
+     "pvalue": 0.09112349290438748,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 5.080256499828423,
+     "pvalue": 1.8846279472139965e-07,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 4.60192703670143,
+     "pvalue": 2.0929992778821115e-06,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 6.390329911564869,
+     "pvalue": 8.276411670960828e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": -0.1148405241052402,
+     "pvalue": 0.5457142360318599,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 5.255078650285084,
+     "pvalue": 7.398061332843442e-08,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 29.334205404879217,
+     "pvalue": 1.9001401676527874e-189,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 35.620203799749845,
+     "pvalue": 3.409475107143757e-278,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 23.833757064960743,
+     "pvalue": 7.462866538867181e-126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 35.27895970542997,
+     "pvalue": 6.173119497832198e-273,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 36.05095408960349,
+     "pvalue": 6.662310223224156e-285,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 6.219299011025973,
+     "pvalue": 2.496904251179923e-10,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 0.8599049433997085,
+     "pvalue": 0.19492072165623126,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 19.2879321784561,
+     "pvalue": 3.391629662695894e-83,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.11472056117508,
+     "pvalue": 2.912676655114854e-99,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.6236258432101524,
+     "pvalue": 0.2664366672316772,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 11.419029602577684,
+     "pvalue": 1.679820940759941e-30,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 15.289895830774647,
+     "pvalue": 4.464642871778418e-53,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 22.40679767850162,
+     "pvalue": 1.6893931000990617e-111,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 2.975355671188053,
+     "pvalue": 0.001463245120356241,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 56.64599479477897,
+     "pvalue": 0.0,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 2.349568120777931,
+     "pvalue": 0.009397602288409215,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 18.14673433302932,
+     "pvalue": 6.8132569211092395e-74,
+     "n_banks": 44,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 2.633866007440971,
+     "pvalue": 0.004220939761641426,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 9.298257622843494,
+     "pvalue": 7.138298286291473e-21,
+     "n_banks": 44,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": 6.649183732036027,
+     "pvalue": 1.473614545010053e-11,
+     "n_banks": 44,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "pillar minimum (untestable: insufficient history)"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 1,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": NaN,
+     "pvalue": NaN,
+     "n_banks": 0,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "insufficient data"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": 0.6093506099440844,
+     "auprc": 0.006477914657718527,
+     "false_alarm_rate": 0.045454545454545456
+    },
+    "camels_composite": {
+     "auroc": 0.49651338826453956,
+     "auprc": 0.004910790642223994,
+     "false_alarm_rate": 0.009639193491333568
+    },
+    "camels_logit": {
+     "auroc": 0.6084541105915111,
+     "auprc": 0.006505526424759761,
+     "false_alarm_rate": 0.0
+    },
+    "feature_logit": {
+     "auroc": 0.47707071067653656,
+     "auprc": 0.005501414308412128,
+     "false_alarm_rate": 0.00017686593562079943
+    },
+    "positives": 109,
+    "bank_days": 22725
+   }
+  },
+  {
+   "fold": 6,
+   "fit_start": 0,
+   "fit_end": 3787,
+   "val_start": 3797,
+   "val_end": 4018,
+   "test_start": 4028,
+   "test_end": 4531,
+   "test_period": "2021-01-04..2022-12-30",
+   "val_period": "2020-02-04..2020-12-16",
+   "train_events": 49,
+   "best_epoch": 5,
+   "selected_features": {
+    "capital": [
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "unrealized_securities_loss_to_equity"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "drawdown_252d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi"
+    ],
+    "sentiment": [
+     "sent_mean_change"
+    ]
+   },
+   "selected_params": {},
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 5,
+     "val_auprc": 0.021860273199764725
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 6,
+     "val_auprc": 0.011279316074429847
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 10,
+     "val_auprc": 0.007351974184472981
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 15,
+     "val_auprc": 0.013117447517231838
+    }
+   ],
+   "n_features": 28,
+   "val": {
+    "gnn": {
+     "auroc": 0.7286759740477782,
+     "auprc": 0.01991781862036027,
+     "positives": 109
+    },
+    "camels_composite": {
+     "auroc": 0.46679581839414097,
+     "auprc": 0.010696885457113673,
+     "positives": 109
+    },
+    "camels_logit": {
+     "auroc": 0.6062871458898411,
+     "auprc": 0.014342312181358396,
+     "positives": 109
+    },
+    "feature_logit": {
+     "auroc": 0.43067686200476807,
+     "auprc": 0.008702967614263039,
+     "positives": 109
+    }
+   },
+   "thresholds": {
+    "gnn": 0.0035820144694298506,
+    "camels_composite": 0.28483979462108067,
+    "camels_logit": 0.24578594691809347,
+    "feature_logit": 0.03904530350509521
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": -0.20271087963305964,
+     "pvalue": 0.580319490495801,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 0.5794202670658682,
+     "pvalue": 0.2811528160730994,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 4.481033341591979,
+     "pvalue": 3.714125226666688e-06,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.778752457216275,
+     "pvalue": 6.945608007594145e-23,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 1.876137237216238,
+     "pvalue": 0.03031821881176864,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 6.3464504106344,
+     "pvalue": 1.1016976275494864e-10,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 0.5594964430628586,
+     "pvalue": 0.2879114790308669,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": -1.2983149131306442,
+     "pvalue": 0.9029104280632074,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 1.7145695109800292,
+     "pvalue": 0.043212091321020364,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 3.4213803311800626,
+     "pvalue": 0.0003115206848586796,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 2.095497251028632,
+     "pvalue": 0.018063406282817124,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": 6.627520274100509,
+     "pvalue": 1.7068638144501433e-11,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 1.1483417113091101,
+     "pvalue": 0.12541376310037972,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 54.04797396528917,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 63.355753293422126,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 33.97020564156839,
+     "pvalue": 3.068858881533352e-253,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 37.94553371621963,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 33.758441347870935,
+     "pvalue": 4.0190579609601235e-250,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 8.629756789991172,
+     "pvalue": 3.0741283907298193e-18,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 33.46874342932555,
+     "pvalue": 6.869547613691796e-246,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 25.574624717438457,
+     "pvalue": 1.4615191274429837e-144,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.241151826608235,
+     "pvalue": 1.990051767225107e-100,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.0793664668228133,
+     "pvalue": 0.46837057003858873,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 19.37764340705088,
+     "pvalue": 5.959053206554617e-84,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 16.111052527221176,
+     "pvalue": 1.0668052122963748e-58,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 6.647804251500116,
+     "pvalue": 1.4874879228592233e-11,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 13.203864157566182,
+     "pvalue": 4.167371396986077e-40,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 70.58954389906523,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 1.2663099771297126,
+     "pvalue": 0.10270106317065386,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 19.826976482486582,
+     "pvalue": 8.710072609392193e-88,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 14.158056285470963,
+     "pvalue": 8.326848234086828e-46,
+     "n_banks": 48,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 7.021323277752601,
+     "pvalue": 1.098883377173907e-12,
+     "n_banks": 48,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": -3.177332159311425,
+     "pvalue": 0.9992568165243604,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": -0.5017844676502698,
+     "pvalue": 0.6920904299379542,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": -0.03798450963667715,
+     "pvalue": 0.5151499836827316,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": 0.852757181105208,
+     "pvalue": 0.19689698684840296,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": 4.08459210118703,
+     "pvalue": 2.2077155417398486e-05,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.107090788601723
+    },
+    "camels_composite": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.153523304616744
+    },
+    "camels_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.2120167881599293
+    },
+    "feature_logit": {
+     "auroc": NaN,
+     "auprc": NaN,
+     "false_alarm_rate": 0.4317649657609896
+    },
+    "positives": 0,
+    "bank_days": 22635
+   }
+  },
+  {
+   "fold": 7,
+   "fit_start": 0,
+   "fit_end": 3787,
+   "val_start": 3797,
+   "val_end": 4521,
+   "test_start": 4531,
+   "test_end": 5033,
+   "test_period": "2023-01-03..2024-12-31",
+   "val_period": "2020-02-04..2022-12-15",
+   "train_events": 49,
+   "best_epoch": 3,
+   "selected_features": {
+    "capital": [
+     "noncurrent_loans",
+     "net_chargeoffs",
+     "efficiency_ratio",
+     "roa",
+     "cash_to_assets",
+     "loans_to_deposits",
+     "brokered_deposit_share",
+     "unrealized_securities_loss_to_equity"
+    ],
+    "market": [
+     "ret_1d",
+     "ret_5d",
+     "ret_20d",
+     "vol_20d",
+     "vol_60d",
+     "parkinson_vol_20d",
+     "drawdown_252d",
+     "excess_ret_20d",
+     "amihud_20d",
+     "bank_index_ret_20d",
+     "bank_index_vol_20d"
+    ],
+    "macro": [
+     "vix",
+     "term_spread_10y2y",
+     "term_spread_10y3m",
+     "fed_funds_chg_60d",
+     "nfci",
+     "stlfsi"
+    ],
+    "sentiment": [
+     "sent_mean_change"
+    ]
+   },
+   "selected_params": {
+    "train.learning_rate": 0.0003,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "tuning": [
+    {
+     "params": {},
+     "best_epoch": 5,
+     "val_auprc": 0.006664725046251479
+    },
+    {
+     "params": {
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 1,
+     "val_auprc": 0.006458488612880148
+    },
+    {
+     "params": {
+      "model.gat_hidden": 16,
+      "model.gru_hidden": 32,
+      "model.mlp_hidden": 16,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 2,
+     "val_auprc": 0.003319151360986989
+    },
+    {
+     "params": {
+      "train.learning_rate": 0.0003,
+      "model.dropout": 0.5,
+      "train.weight_decay": 0.01
+     },
+     "best_epoch": 3,
+     "val_auprc": 0.006990420125796598
+    }
+   ],
+   "n_features": 28,
+   "val": {
+    "gnn": {
+     "auroc": 0.6609539238823973,
+     "auprc": 0.004993345172820837,
+     "positives": 109
+    },
+    "camels_composite": {
+     "auroc": 0.3910083210452573,
+     "auprc": 0.002683952197073731,
+     "positives": 109
+    },
+    "camels_logit": {
+     "auroc": 0.5425515894352024,
+     "auprc": 0.0036424467285164856,
+     "positives": 109
+    },
+    "feature_logit": {
+     "auroc": 0.3317856808856117,
+     "auprc": 0.002303065997474898,
+     "positives": 109
+    }
+   },
+   "thresholds": {
+    "gnn": 0.5776293873786926,
+    "camels_composite": 0.4994766275934917,
+    "camels_logit": 0.8548023789726695,
+    "feature_logit": 0.4247674752787546
+   },
+   "granger_report": [
+    {
+     "pillar": "capital",
+     "feature": "tier1_leverage",
+     "zbar": -0.20271087963305964,
+     "pvalue": 0.580319490495801,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "total_capital_ratio",
+     "zbar": 0.5794202670658682,
+     "pvalue": 0.2811528160730994,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "noncurrent_loans",
+     "zbar": 4.481033341591979,
+     "pvalue": 3.714125226666688e-06,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "net_chargeoffs",
+     "zbar": 9.778752457216275,
+     "pvalue": 6.945608007594145e-23,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "efficiency_ratio",
+     "zbar": 1.876137237216238,
+     "pvalue": 0.03031821881176864,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "roa",
+     "zbar": 6.3464504106344,
+     "pvalue": 1.1016976275494864e-10,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "nim",
+     "zbar": 0.5594964430628586,
+     "pvalue": 0.2879114790308669,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "uninsured_deposit_share",
+     "zbar": -1.2983149131306442,
+     "pvalue": 0.9029104280632074,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "capital",
+     "feature": "cash_to_assets",
+     "zbar": 1.7145695109800292,
+     "pvalue": 0.043212091321020364,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "loans_to_deposits",
+     "zbar": 3.4213803311800626,
+     "pvalue": 0.0003115206848586796,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "brokered_deposit_share",
+     "zbar": 2.095497251028632,
+     "pvalue": 0.018063406282817124,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "unrealized_securities_loss_to_equity",
+     "zbar": 6.627520274100509,
+     "pvalue": 1.7068638144501433e-11,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "capital",
+     "feature": "asset_growth_yoy",
+     "zbar": 1.1483417113091101,
+     "pvalue": 0.12541376310037972,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_1d",
+     "zbar": 54.04797396528917,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_5d",
+     "zbar": 63.355753293422126,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "ret_20d",
+     "zbar": 33.97020564156839,
+     "pvalue": 3.068858881533352e-253,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_20d",
+     "zbar": 37.94553371621963,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "vol_60d",
+     "zbar": 33.758441347870935,
+     "pvalue": 4.0190579609601235e-250,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "parkinson_vol_20d",
+     "zbar": 8.629756789991172,
+     "pvalue": 3.0741283907298193e-18,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "drawdown_252d",
+     "zbar": 33.46874342932555,
+     "pvalue": 6.869547613691796e-246,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "excess_ret_20d",
+     "zbar": 25.574624717438457,
+     "pvalue": 1.4615191274429837e-144,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "amihud_20d",
+     "zbar": 21.241151826608235,
+     "pvalue": 1.990051767225107e-100,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "volume_z_60d",
+     "zbar": 0.0793664668228133,
+     "pvalue": 0.46837057003858873,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_ret_20d",
+     "zbar": 19.37764340705088,
+     "pvalue": 5.959053206554617e-84,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "market",
+     "feature": "bank_index_vol_20d",
+     "zbar": 16.111052527221176,
+     "pvalue": 1.0668052122963748e-58,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "vix",
+     "zbar": 6.647804251500116,
+     "pvalue": 1.4874879228592233e-11,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y2y",
+     "zbar": 13.203864157566182,
+     "pvalue": 4.167371396986077e-40,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "term_spread_10y3m",
+     "zbar": 70.58954389906523,
+     "pvalue": 0.0,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "baa_spread",
+     "zbar": 1.2663099771297126,
+     "pvalue": 0.10270106317065386,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "macro",
+     "feature": "fed_funds_chg_60d",
+     "zbar": 19.826976482486582,
+     "pvalue": 8.710072609392193e-88,
+     "n_banks": 48,
+     "sample_every": 1,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "nfci",
+     "zbar": 14.158056285470963,
+     "pvalue": 8.326848234086828e-46,
+     "n_banks": 48,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "stlfsi",
+     "zbar": 7.021323277752601,
+     "pvalue": 1.098883377173907e-12,
+     "n_banks": 48,
+     "sample_every": 5,
+     "kept": true,
+     "reason": "p<0.05"
+    },
+    {
+     "pillar": "macro",
+     "feature": "credit_to_gdp_gap",
+     "zbar": -3.177332159311425,
+     "pvalue": 0.9992568165243604,
+     "n_banks": 48,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean",
+     "zbar": -0.5017844676502698,
+     "pvalue": 0.6920904299379542,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_neg_share",
+     "zbar": -0.03798450963667715,
+     "pvalue": 0.5151499836827316,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_qa_mean",
+     "zbar": 0.852757181105208,
+     "pvalue": 0.19689698684840296,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": false,
+     "reason": "not Granger-causal"
+    },
+    {
+     "pillar": "sentiment",
+     "feature": "sent_mean_change",
+     "zbar": 4.08459210118703,
+     "pvalue": 2.2077155417398486e-05,
+     "n_banks": 20,
+     "sample_every": 63,
+     "kept": true,
+     "reason": "p<0.05"
+    }
+   ],
+   "test": {
+    "gnn": {
+     "auroc": 0.901007684657026,
+     "auprc": 0.27945532177073434,
+     "false_alarm_rate": 0.002880127122852319
+    },
+    "camels_composite": {
+     "auroc": 0.8488953395484202,
+     "auprc": 0.5221861095878455,
+     "false_alarm_rate": 0.22782798689045586
+    },
+    "camels_logit": {
+     "auroc": 0.8757606032865978,
+     "auprc": 0.33447634015169075,
+     "false_alarm_rate": 0.38762538484457243
+    },
+    "feature_logit": {
+     "auroc": 0.9671023560620128,
+     "auprc": 0.5008117070524309,
+     "false_alarm_rate": 0.06594497964048068
+    },
+    "positives": 276,
+    "bank_days": 20414
+   }
+  }
+ ],
+ "elapsed_s": 716.2911553382874,
+ "pooled": {
+  "n_bank_days": 170771,
+  "positives": 441,
+  "positive_rate": 0.002582405677779014,
+  "auroc": {
+   "gnn": {
+    "point": 0.7302975629673385,
+    "ci_low": 0.58215146350872,
+    "ci_high": 0.9082559075795736,
+    "n_boot": 1000
+   },
+   "camels_composite": {
+    "point": 0.7929793080072789,
+    "ci_low": 0.5990603701794348,
+    "ci_high": 0.9822853336611116,
+    "n_boot": 1000
+   },
+   "camels_logit": {
+    "point": 0.8269897316839807,
+    "ci_low": 0.6651337239731997,
+    "ci_high": 0.9804356326724081,
+    "n_boot": 1000
+   },
+   "feature_logit": {
+    "point": 0.8106125990191376,
+    "ci_low": 0.6286194647087339,
+    "ci_high": 0.9768197887469486,
+    "n_boot": 1000
+   },
+   "gnn-camels_composite": {
+    "point": -0.0626817450399404,
+    "ci_low": -0.29875149348380076,
+    "ci_high": 0.13119904008915395,
+    "n_boot": 1000,
+    "p_value_le_0": 0.706
+   },
+   "gnn-camels_logit": {
+    "point": -0.09669216871664221,
+    "ci_low": -0.31416964608256126,
+    "ci_high": 0.060542215861677844,
+    "n_boot": 1000,
+    "p_value_le_0": 0.823
+   },
+   "gnn-feature_logit": {
+    "point": -0.08031503605179913,
+    "ci_low": -0.3283286152560498,
+    "ci_high": 0.10964827828747695,
+    "n_boot": 1000,
+    "p_value_le_0": 0.732
+   }
+  },
+  "auprc": {
+   "gnn": 0.010628222816054512,
+   "camels_composite": 0.3461415158222908,
+   "camels_logit": 0.18115911914022195,
+   "feature_logit": 0.22243672917245444
+  }
+ },
+ "lead_time": {
+  "events": [
+   {
+    "node": 3,
+    "ticker": "C",
+    "t_event": 3826,
+    "date": "2020-03-17",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 6,
+    "ticker": "TFC",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 4,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 7,
+    "ticker": "COF",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 2,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 10,
+    "ticker": "KEY",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 11,
+    "ticker": "RF",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 12,
+    "ticker": "FITB",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 15,
+    "ticker": "ZION",
+    "t_event": 4578,
+    "date": "2023-03-13",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 1
+    }
+   },
+   {
+    "node": 16,
+    "ticker": "CMA",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 17,
+    "ticker": "FHN",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 17,
+    "ticker": "FHN",
+    "t_event": 4615,
+    "date": "2023-05-04",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 18,
+    "ticker": "SNV",
+    "t_event": 1214,
+    "date": "2009-10-28",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 18,
+    "ticker": "SNV",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 19,
+    "ticker": "CFG",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 2,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 20,
+    "ticker": "BPOP",
+    "t_event": 3826,
+    "date": "2020-03-17",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 21,
+    "ticker": "FBP",
+    "t_event": 1343,
+    "date": "2010-05-05",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 21,
+    "ticker": "FBP",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 5,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 22,
+    "ticker": "WAL",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 2,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 22,
+    "ticker": "WAL",
+    "t_event": 4578,
+    "date": "2023-03-13",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 60,
+     "feature_logit": 23
+    }
+   },
+   {
+    "node": 23,
+    "ticker": "PACW",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 2,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 23,
+    "ticker": "PACW",
+    "t_event": 4577,
+    "date": "2023-03-10",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 60,
+     "feature_logit": 1
+    }
+   },
+   {
+    "node": 26,
+    "ticker": "BOKF",
+    "t_event": 3823,
+    "date": "2020-03-12",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 28,
+    "ticker": "FNB",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 1,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 32,
+    "ticker": "WBS",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 33,
+    "ticker": "HWC",
+    "t_event": 3822,
+    "date": "2020-03-11",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 39,
+    "ticker": "CUBI",
+    "t_event": 3825,
+    "date": "2020-03-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 39,
+    "ticker": "CUBI",
+    "t_event": 4578,
+    "date": "2023-03-13",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 31
+    }
+   },
+   {
+    "node": 40,
+    "ticker": "BKU",
+    "t_event": 3827,
+    "date": "2020-03-18",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 0,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 42,
+    "ticker": "CBBO",
+    "t_event": 1272,
+    "date": "2010-01-22",
+    "kind": "failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 43,
+    "ticker": "FRGB",
+    "t_event": 1226,
+    "date": "2009-11-13",
+    "kind": "crash+failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 0
+    }
+   },
+   {
+    "node": 44,
+    "ticker": "SIVB",
+    "t_event": 4576,
+    "date": "2023-03-09",
+    "kind": "crash+failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 60
+    }
+   },
+   {
+    "node": 45,
+    "ticker": "SBNY",
+    "t_event": 4578,
+    "date": "2023-03-13",
+    "kind": "failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 0,
+     "camels_logit": 60,
+     "feature_logit": 60
+    }
+   },
+   {
+    "node": 46,
+    "ticker": "FRC",
+    "t_event": 4578,
+    "date": "2023-03-13",
+    "kind": "crash+failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 10
+    }
+   },
+   {
+    "node": 47,
+    "ticker": "FRBK",
+    "t_event": 4614,
+    "date": "2023-05-03",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 22
+    }
+   },
+   {
+    "node": 47,
+    "ticker": "FRBK",
+    "t_event": 4690,
+    "date": "2023-08-22",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 1
+    }
+   },
+   {
+    "node": 47,
+    "ticker": "FRBK",
+    "t_event": 4751,
+    "date": "2023-11-16",
+    "kind": "crash",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 60
+    }
+   },
+   {
+    "node": 47,
+    "ticker": "FRBK",
+    "t_event": 4812,
+    "date": "2024-02-15",
+    "kind": "crash+failure",
+    "leads": {
+     "gnn": 0,
+     "camels_composite": 60,
+     "camels_logit": 60,
+     "feature_logit": 60
+    }
+   }
+  ],
+  "gnn_vs_camels_composite": {
+   "n_events": 36,
+   "gnn_mean_lead": 0.6388888888888888,
+   "camels_composite_mean_lead": 15.0,
+   "gnn_median_lead": 0.0,
+   "camels_composite_median_lead": 0.0,
+   "gnn_detection_rate": 0.3333333333333333,
+   "camels_composite_detection_rate": 0.25,
+   "mean_advantage_days": -14.36111111111111,
+   "median_advantage_days": 0.0,
+   "advantage_ci95": [
+    -22.917361111111113,
+    -6.027777777777778
+   ],
+   "share_events_a_earlier": 0.3333333333333333,
+   "share_events_tied": 0.4166666666666667,
+   "mean_advantage_when_both_detect": NaN
+  },
+  "gnn_vs_camels_logit": {
+   "n_events": 36,
+   "gnn_mean_lead": 0.6388888888888888,
+   "camels_logit_mean_lead": 20.0,
+   "gnn_median_lead": 0.0,
+   "camels_logit_median_lead": 0.0,
+   "gnn_detection_rate": 0.3333333333333333,
+   "camels_logit_detection_rate": 0.3333333333333333,
+   "mean_advantage_days": -19.36111111111111,
+   "median_advantage_days": 0.0,
+   "advantage_ci95": [
+    -29.27916666666667,
+    -10.498611111111119
+   ],
+   "share_events_a_earlier": 0.3333333333333333,
+   "share_events_tied": 0.3333333333333333,
+   "mean_advantage_when_both_detect": NaN
+  },
+  "gnn_vs_feature_logit": {
+   "n_events": 36,
+   "gnn_mean_lead": 0.6388888888888888,
+   "feature_logit_mean_lead": 9.13888888888889,
+   "gnn_median_lead": 0.0,
+   "feature_logit_median_lead": 0.0,
+   "gnn_detection_rate": 0.3333333333333333,
+   "feature_logit_detection_rate": 0.3055555555555556,
+   "mean_advantage_days": -8.5,
+   "median_advantage_days": 0.0,
+   "advantage_ci95": [
+    -15.472222222222221,
+    -2.611111111111111
+   ],
+   "share_events_a_earlier": 0.3333333333333333,
+   "share_events_tied": 0.3611111111111111,
+   "mean_advantage_when_both_detect": NaN
+  },
+  "alarm_fpr": 0.05
+ }
+}

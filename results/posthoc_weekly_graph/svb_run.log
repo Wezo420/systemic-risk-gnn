@@ -1,0 +1,100 @@
+SVB case study: fit through 2020-01-17, validate 2020-02-04..2022-12-15, evaluate 2023-01-03..2023-03-09
+    svb Granger-selected features per pillar: {'capital': 8, 'market': 11, 'macro': 6, 'sentiment': 1}
+    svb cand 1/4 defaults
+    svb cand 1/4 epoch 01 loss=0.3903 val_auroc=0.465 val_auprc=0.003 (3.5s)
+    svb cand 1/4 epoch 02 loss=0.1726 val_auroc=0.687 val_auprc=0.005 (1.6s)
+    svb cand 1/4 epoch 03 loss=0.1531 val_auroc=0.602 val_auprc=0.004 (1.8s)
+    svb cand 1/4 epoch 04 loss=0.1357 val_auroc=0.691 val_auprc=0.005 (1.7s)
+    svb cand 1/4 epoch 05 loss=0.1103 val_auroc=0.686 val_auprc=0.005 (1.8s)
+    svb cand 1/4 epoch 06 loss=0.0987 val_auroc=0.642 val_auprc=0.004 (1.9s)
+    svb cand 1/4 epoch 07 loss=0.1190 val_auroc=0.541 val_auprc=0.003 (1.9s)
+    svb cand 1/4 epoch 08 loss=0.0987 val_auroc=0.684 val_auprc=0.005 (1.8s)
+    svb cand 1/4 epoch 09 loss=0.0875 val_auroc=0.623 val_auprc=0.004 (1.7s)
+    svb cand 1/4 epoch 10 loss=0.0810 val_auroc=0.557 val_auprc=0.003 (1.8s)
+    svb cand 2/4 {'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    svb cand 2/4 epoch 01 loss=0.4013 val_auroc=0.481 val_auprc=0.003 (1.9s)
+    svb cand 2/4 epoch 02 loss=0.2056 val_auroc=0.559 val_auprc=0.003 (1.8s)
+    svb cand 2/4 epoch 03 loss=0.1724 val_auroc=0.479 val_auprc=0.003 (1.8s)
+    svb cand 2/4 epoch 04 loss=0.1515 val_auroc=0.645 val_auprc=0.004 (1.7s)
+    svb cand 2/4 epoch 05 loss=0.1323 val_auroc=0.705 val_auprc=0.005 (1.8s)
+    svb cand 2/4 epoch 06 loss=0.1170 val_auroc=0.766 val_auprc=0.007 (1.7s)
+    svb cand 2/4 epoch 07 loss=0.1261 val_auroc=0.718 val_auprc=0.006 (1.8s)
+    svb cand 2/4 epoch 08 loss=0.1050 val_auroc=0.751 val_auprc=0.006 (1.8s)
+    svb cand 2/4 epoch 09 loss=0.1150 val_auroc=0.789 val_auprc=0.007 (1.8s)
+    svb cand 2/4 epoch 10 loss=0.1001 val_auroc=0.751 val_auprc=0.006 (1.7s)
+    svb cand 2/4 epoch 11 loss=0.1029 val_auroc=0.758 val_auprc=0.006 (1.8s)
+    svb cand 2/4 epoch 12 loss=0.1014 val_auroc=0.732 val_auprc=0.006 (1.8s)
+    svb cand 2/4 epoch 13 loss=0.0807 val_auroc=0.778 val_auprc=0.007 (1.7s)
+    svb cand 2/4 epoch 14 loss=0.0867 val_auroc=0.758 val_auprc=0.006 (1.8s)
+    svb cand 2/4 epoch 15 loss=0.1032 val_auroc=0.753 val_auprc=0.006 (1.7s)
+    svb cand 3/4 {'model.gat_hidden': 16, 'model.gru_hidden': 32, 'model.mlp_hidden': 16, 'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    svb cand 3/4 epoch 01 loss=0.5612 val_auroc=0.690 val_auprc=0.005 (1.4s)
+    svb cand 3/4 epoch 02 loss=0.2268 val_auroc=0.625 val_auprc=0.004 (1.4s)
+    svb cand 3/4 epoch 03 loss=0.2205 val_auroc=0.623 val_auprc=0.004 (1.6s)
+    svb cand 3/4 epoch 04 loss=0.1841 val_auroc=0.591 val_auprc=0.004 (1.7s)
+    svb cand 3/4 epoch 05 loss=0.1898 val_auroc=0.592 val_auprc=0.004 (1.3s)
+    svb cand 3/4 epoch 06 loss=0.1714 val_auroc=0.574 val_auprc=0.004 (1.3s)
+    svb cand 3/4 epoch 07 loss=0.1770 val_auroc=0.499 val_auprc=0.003 (1.3s)
+    svb cand 4/4 {'train.learning_rate': 0.0003, 'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    svb cand 4/4 epoch 01 loss=0.6707 val_auroc=0.761 val_auprc=0.007 (1.8s)
+    svb cand 4/4 epoch 02 loss=0.2858 val_auroc=0.625 val_auprc=0.004 (1.8s)
+    svb cand 4/4 epoch 03 loss=0.1893 val_auroc=0.488 val_auprc=0.003 (1.6s)
+    svb cand 4/4 epoch 04 loss=0.1690 val_auroc=0.450 val_auprc=0.003 (1.6s)
+    svb cand 4/4 epoch 05 loss=0.1725 val_auroc=0.518 val_auprc=0.003 (1.8s)
+    svb cand 4/4 epoch 06 loss=0.1567 val_auroc=0.602 val_auprc=0.004 (1.6s)
+    svb cand 4/4 epoch 07 loss=0.1659 val_auroc=0.585 val_auprc=0.004 (1.6s)
+    svb selected on validation: {'model.dropout': 0.5, 'train.weight_decay': 0.01} (val AUPRC 0.007)
+
+================ SVB CASE STUDY ================
+      date  p_mean  p_q05  p_q95  camels_composite  camels_logit  alarm_gnn  att_flag  gnn_rank_among_active
+2023-01-03   0.380  0.035  0.718             0.622         1.000       True     False                      2
+2023-01-04   0.274  0.020  0.705             0.622         1.000       True     False                      2
+2023-01-05   0.229  0.021  0.555             0.622         1.000       True     False                      3
+2023-01-06   0.256  0.005  0.714             0.622         1.000       True     False                      3
+2023-01-09   0.312  0.016  0.724             0.622         1.000       True     False                      2
+2023-01-10   0.256  0.009  0.646             0.622         1.000       True     False                      2
+2023-01-11   0.306  0.032  0.678             0.622         1.000       True     False                      2
+2023-01-12   0.345  0.015  0.723             0.622         1.000       True     False                      2
+2023-01-13   0.331  0.047  0.666             0.622         1.000       True     False                      2
+2023-01-17   0.395  0.015  0.699             0.622         1.000       True     False                      2
+2023-01-18   0.498  0.139  0.741             0.622         1.000       True     False                      2
+2023-01-19   0.456  0.041  0.708             0.622         1.000       True     False                      2
+2023-01-20   0.400  0.101  0.663             0.622         1.000       True     False                      2
+2023-01-23   0.345  0.033  0.671             0.622         1.000       True     False                      2
+2023-01-24   0.408  0.110  0.607             0.622         1.000       True     False                      2
+2023-01-25   0.393  0.070  0.624             0.622         1.000       True     False                      2
+2023-01-26   0.350  0.118  0.549             0.622         1.000       True     False                      2
+2023-01-27   0.387  0.091  0.618             0.622         1.000       True     False                      2
+2023-01-30   0.495  0.320  0.637             0.622         1.000       True     False                      2
+2023-01-31   0.455  0.229  0.625             0.622         1.000       True     False                      2
+2023-02-01   0.457  0.264  0.602             0.622         1.000       True     False                      3
+2023-02-02   0.432  0.230  0.605             0.622         1.000       True     False                      3
+2023-02-03   0.430  0.195  0.601             0.622         1.000       True     False                      3
+2023-02-06   0.454  0.225  0.609             0.622         1.000       True     False                      3
+2023-02-07   0.492  0.326  0.624             0.622         1.000       True     False                      4
+2023-02-08   0.513  0.339  0.646             0.622         1.000       True     False                      3
+2023-02-09   0.552  0.430  0.691             0.622         1.000       True     False                      3
+2023-02-10   0.578  0.470  0.678             0.622         1.000       True     False                      2
+2023-02-13   0.571  0.419  0.705             0.622         1.000       True     False                      2
+2023-02-14   0.551  0.391  0.662             0.661         1.000       True     False                      2
+2023-02-15   0.534  0.355  0.683             0.661         1.000       True     False                      3
+2023-02-16   0.533  0.370  0.657             0.661         1.000       True     False                      2
+2023-02-17   0.584  0.444  0.738             0.661         1.000       True     False                      2
+2023-02-21   0.655  0.485  0.815             0.661         1.000       True     False                      2
+2023-02-22   0.668  0.534  0.783             0.661         1.000       True     False                      2
+2023-02-23   0.676  0.516  0.770             0.661         1.000       True     False                      2
+2023-02-24   0.675  0.509  0.809             0.661         1.000       True     False                      2
+2023-02-27   0.650  0.466  0.794             0.661         1.000       True     False                      2
+2023-02-28   0.598  0.361  0.783             0.661         1.000       True     False                      2
+2023-03-01   0.642  0.489  0.782             0.661         1.000       True     False                      2
+2023-03-02   0.653  0.483  0.826             0.661         1.000       True     False                      2
+2023-03-03   0.672  0.490  0.845             0.661         1.000       True     False                      2
+2023-03-06   0.625  0.360  0.842             0.661         1.000       True     False                      2
+2023-03-07   0.681  0.500  0.828             0.661         1.000       True     False                      2
+2023-03-08   0.689  0.459  0.852             0.661         1.000       True     False                      2
+2023-03-09   0.793  0.659  0.904             0.661         1.000       True     False                      2
+  gnn                first crossing=2023-01-03  sustained alarm from=2023-01-03  lead=46 trading / 66 calendar days
+  camels_composite   first crossing=2023-01-03  sustained alarm from=2023-01-03  lead=46 trading / 66 calendar days
+  camels_logit       first crossing=2023-01-03  sustained alarm from=2023-01-03  lead=46 trading / 66 calendar days
+  feature_logit      first crossing=2023-01-03  sustained alarm from=2023-01-03  lead=46 trading / 66 calendar days
+  attention shift (concentration): first=None lead=None trading / None calendar days; control false-alarm rate=0.15789473684210525

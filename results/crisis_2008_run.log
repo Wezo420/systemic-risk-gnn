@@ -1,0 +1,64 @@
+
+=== fold 1 test 2007-07-02..2009-06-30 | fit [1161,4574) val [4584,5033) ===
+    fold 1 Granger-selected features per pillar: {'capital': 1, 'market': 12, 'macro': 5, 'sentiment': 1}
+    fold 1 cand 1/4 defaults
+    fold 1 cand 1/4 epoch 01 loss=0.3525 val_auroc=0.961 val_auprc=0.125 (4.1s)
+    fold 1 cand 1/4 epoch 02 loss=0.1566 val_auroc=0.952 val_auprc=0.243 (1.2s)
+    fold 1 cand 1/4 epoch 03 loss=0.1589 val_auroc=0.936 val_auprc=0.181 (1.2s)
+    fold 1 cand 1/4 epoch 04 loss=0.1005 val_auroc=0.963 val_auprc=0.288 (1.3s)
+    fold 1 cand 1/4 epoch 05 loss=0.0786 val_auroc=0.957 val_auprc=0.179 (1.2s)
+    fold 1 cand 1/4 epoch 06 loss=0.0556 val_auroc=0.869 val_auprc=0.051 (1.2s)
+    fold 1 cand 1/4 epoch 07 loss=0.0506 val_auroc=0.920 val_auprc=0.072 (1.2s)
+    fold 1 cand 1/4 epoch 08 loss=0.0403 val_auroc=0.858 val_auprc=0.040 (1.3s)
+    fold 1 cand 1/4 epoch 09 loss=0.0452 val_auroc=0.849 val_auprc=0.038 (1.3s)
+    fold 1 cand 1/4 epoch 10 loss=0.0445 val_auroc=0.867 val_auprc=0.042 (1.3s)
+    fold 1 cand 2/4 {'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    fold 1 cand 2/4 epoch 01 loss=0.3808 val_auroc=0.963 val_auprc=0.145 (1.4s)
+    fold 1 cand 2/4 epoch 02 loss=0.2108 val_auroc=0.837 val_auprc=0.049 (1.3s)
+    fold 1 cand 2/4 epoch 03 loss=0.2181 val_auroc=0.929 val_auprc=0.118 (1.3s)
+    fold 1 cand 2/4 epoch 04 loss=0.1393 val_auroc=0.734 val_auprc=0.024 (1.3s)
+    fold 1 cand 2/4 epoch 05 loss=0.1161 val_auroc=0.768 val_auprc=0.023 (1.2s)
+    fold 1 cand 2/4 epoch 06 loss=0.0774 val_auroc=0.520 val_auprc=0.011 (1.3s)
+    fold 1 cand 2/4 epoch 07 loss=0.0879 val_auroc=0.744 val_auprc=0.021 (1.2s)
+    fold 1 cand 3/4 {'model.gat_hidden': 16, 'model.gru_hidden': 32, 'model.mlp_hidden': 16, 'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    fold 1 cand 3/4 epoch 01 loss=0.4846 val_auroc=0.706 val_auprc=0.021 (1.3s)
+    fold 1 cand 3/4 epoch 02 loss=0.2646 val_auroc=0.955 val_auprc=0.416 (1.3s)
+    fold 1 cand 3/4 epoch 03 loss=0.2588 val_auroc=0.980 val_auprc=0.593 (1.1s)
+    fold 1 cand 3/4 epoch 04 loss=0.1758 val_auroc=0.969 val_auprc=0.528 (1.2s)
+    fold 1 cand 3/4 epoch 05 loss=0.1257 val_auroc=0.968 val_auprc=0.575 (1.1s)
+    fold 1 cand 3/4 epoch 06 loss=0.1071 val_auroc=0.936 val_auprc=0.312 (1.3s)
+    fold 1 cand 3/4 epoch 07 loss=0.1217 val_auroc=0.968 val_auprc=0.472 (1.2s)
+    fold 1 cand 3/4 epoch 08 loss=0.1199 val_auroc=0.939 val_auprc=0.297 (1.3s)
+    fold 1 cand 3/4 epoch 09 loss=0.0777 val_auroc=0.822 val_auprc=0.061 (1.2s)
+    fold 1 cand 4/4 {'train.learning_rate': 0.0003, 'model.dropout': 0.5, 'train.weight_decay': 0.01}
+    fold 1 cand 4/4 epoch 01 loss=0.5285 val_auroc=0.904 val_auprc=0.055 (1.2s)
+    fold 1 cand 4/4 epoch 02 loss=0.2983 val_auroc=0.947 val_auprc=0.096 (1.2s)
+    fold 1 cand 4/4 epoch 03 loss=0.3129 val_auroc=0.940 val_auprc=0.090 (1.3s)
+    fold 1 cand 4/4 epoch 04 loss=0.2562 val_auroc=0.891 val_auprc=0.058 (1.2s)
+    fold 1 cand 4/4 epoch 05 loss=0.1764 val_auroc=0.897 val_auprc=0.074 (1.3s)
+    fold 1 cand 4/4 epoch 06 loss=0.1522 val_auroc=0.848 val_auprc=0.061 (1.1s)
+    fold 1 cand 4/4 epoch 07 loss=0.1559 val_auroc=0.950 val_auprc=0.201 (1.3s)
+    fold 1 cand 4/4 epoch 08 loss=0.1403 val_auroc=0.924 val_auprc=0.184 (1.2s)
+    fold 1 cand 4/4 epoch 09 loss=0.1185 val_auroc=0.826 val_auprc=0.094 (1.2s)
+    fold 1 cand 4/4 epoch 10 loss=0.1035 val_auroc=0.885 val_auprc=0.145 (1.2s)
+    fold 1 cand 4/4 epoch 11 loss=0.1120 val_auroc=0.834 val_auprc=0.092 (1.3s)
+    fold 1 cand 4/4 epoch 12 loss=0.0968 val_auroc=0.772 val_auprc=0.057 (1.3s)
+    fold 1 cand 4/4 epoch 13 loss=0.0956 val_auroc=0.773 val_auprc=0.040 (1.3s)
+    fold 1 selected on validation: {'model.gat_hidden': 16, 'model.gru_hidden': 32, 'model.mlp_hidden': 16, 'model.dropout': 0.5, 'train.weight_decay': 0.01} (val AUPRC 0.593)
+    fold 1 TEST  gnn: auc=0.674  camels_composite: auc=0.730  camels_logit: auc=0.537  feature_logit: auc=0.420  (positives=486)
+
+================ WALK-FORWARD OUT-OF-SAMPLE SUMMARY ================
+bank-days=22176  positives=486 (2.19%)
+  AUROC gnn                          0.674  [95% CI 0.534, 0.816]
+  AUROC camels_composite             0.730  [95% CI 0.620, 0.791]
+  AUROC camels_logit                 0.537  [95% CI 0.444, 0.625]
+  AUROC feature_logit                0.420  [95% CI 0.329, 0.543]
+  AUROC gnn-camels_composite         -0.055  [95% CI -0.206, 0.110]  one-sided p=0.734
+  AUROC gnn-camels_logit             0.138  [95% CI 0.023, 0.244]  one-sided p=0.010
+  AUROC gnn-feature_logit            0.254  [95% CI 0.089, 0.415]  one-sided p=0.005
+  AUPRC gnn                          0.039
+  AUPRC camels_composite             0.056
+  AUPRC camels_logit                 0.026
+  AUPRC feature_logit                0.018
+  LEAD gnn_vs_camels_composite: n=41 mean adv=-8.85d CI[-15.9, -2.29] median adv=0.0d
+  LEAD gnn_vs_camels_logit: n=41 mean adv=-3.51d CI[-8.71, 0.98] median adv=0.0d

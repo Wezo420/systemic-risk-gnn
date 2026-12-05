@@ -1,0 +1,132 @@
+{
+ "target": "SIVB",
+ "failure_date": "2023-03-10",
+ "output_dir": "outputs\\multi_seed\\seed_7\\svb_case_study",
+ "run_note": "",
+ "graph_spec": {
+  "edge_sampling_days": 1,
+  "edge_window_days": 252,
+  "edge_lag": 1,
+  "edge_alpha": 0.05,
+  "edge_fdr": true,
+  "max_parents": 8
+ },
+ "train_window": "2005-01-03..2020-01-17",
+ "eval_window": "2023-01-03..2023-03-09",
+ "alarm_fpr": 0.05,
+ "mc_passes": 50,
+ "selected_features": {
+  "capital": [
+   "noncurrent_loans",
+   "net_chargeoffs",
+   "efficiency_ratio",
+   "roa",
+   "cash_to_assets",
+   "loans_to_deposits",
+   "brokered_deposit_share",
+   "unrealized_securities_loss_to_equity"
+  ],
+  "market": [
+   "ret_1d",
+   "ret_5d",
+   "ret_20d",
+   "vol_20d",
+   "vol_60d",
+   "parkinson_vol_20d",
+   "drawdown_252d",
+   "excess_ret_20d",
+   "amihud_20d",
+   "bank_index_ret_20d",
+   "bank_index_vol_20d"
+  ],
+  "macro": [
+   "vix",
+   "term_spread_10y2y",
+   "term_spread_10y3m",
+   "fed_funds_chg_60d",
+   "nfci",
+   "stlfsi"
+  ],
+  "sentiment": [
+   "sent_mean_change"
+  ]
+ },
+ "best_epoch": 1,
+ "selected_params": {
+  "model.dropout": 0.5,
+  "train.weight_decay": 0.01
+ },
+ "tuning": [
+  {
+   "params": {},
+   "best_epoch": 1,
+   "val_auprc": 0.003479524019923784
+  },
+  {
+   "params": {
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "best_epoch": 1,
+   "val_auprc": 0.005362179264526592
+  },
+  {
+   "params": {
+    "model.gat_hidden": 16,
+    "model.gru_hidden": 32,
+    "model.mlp_hidden": 16,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "best_epoch": 1,
+   "val_auprc": 0.005129159746411108
+  },
+  {
+   "params": {
+    "train.learning_rate": 0.0003,
+    "model.dropout": 0.5,
+    "train.weight_decay": 0.01
+   },
+   "best_epoch": 4,
+   "val_auprc": 0.00440730354653741
+  }
+ ],
+ "models": {
+  "gnn": {
+   "threshold": 0.12954828143119812,
+   "first_crossing_date": null,
+   "sustained_alarm_start": null,
+   "lead_trading_days": 0,
+   "lead_calendar_days": 0
+  },
+  "camels_composite": {
+   "threshold": 0.4994766275934917,
+   "first_crossing_date": "2023-01-03",
+   "sustained_alarm_start": "2023-01-03",
+   "lead_trading_days": 46,
+   "lead_calendar_days": 66
+  },
+  "camels_logit": {
+   "threshold": 0.8548023789726695,
+   "first_crossing_date": "2023-01-03",
+   "sustained_alarm_start": "2023-01-03",
+   "lead_trading_days": 46,
+   "lead_calendar_days": 66
+  },
+  "feature_logit": {
+   "threshold": 0.4247674752787546,
+   "first_crossing_date": "2023-01-03",
+   "sustained_alarm_start": "2023-01-03",
+   "lead_trading_days": 46,
+   "lead_calendar_days": 66
+  }
+ },
+ "attention_shift": {
+  "rule": "neighbor_share",
+  "first_shift_date": null,
+  "control_banks_tested": 38,
+  "control_banks_flagged": [],
+  "control_false_alarm_rate": 0.0
+ },
+ "eval_window_auc_all_banks": 0.6353875249474904
+}

@@ -78,11 +78,37 @@ def fold_boundaries(panel: Panel, cfg: Config) -> List[dict]:
     for k in range(len(e.test_starts)):
         test_lo, test_hi = starts[k], min(starts[k + 1], panel.n_steps)
         fit_end, val_start, val_end = split_indices(panel, cfg, test_lo)
-        folds.append({"fold": k + 1, "fit_end": fit_end, "val_start": val_start, "val_end": val_end,
+        folds.append({"fold": k + 1, "fit_start": 0, "fit_end": fit_end, "val_start": val_start, "val_end": val_end,
                       "test_start": test_lo, "test_end": test_hi,
                       "test_period": f"{panel.dates[test_lo].date()}..{panel.dates[test_hi - 1].date()}",
                       "val_period": f"{panel.dates[val_start].date()}..{panel.dates[val_end - 1].date()}"})
     return folds
+
+
+def holdout_boundaries(panel: Panel, cfg: Config) -> List[dict]:
+    """The single fold of the 2008 crisis hold-out (EvalConfig.crisis_holdout), training on LATER data.
+
+    [test ...] [gap] [fit_start ... fit_end) [emb] [val_start ... panel end)
+    * fit_start leaves a gap of horizon + sequence_length after the test span,
+      so no training window's inputs or labels overlap the test period
+      (purging, Lopez de Prado, 2018, ch. 7) and no test label overlaps
+      training;
+    * validation is chosen by exactly the same event-anchored rule as the
+      walk-forward folds (split_indices), applied at the END of the panel:
+      it holds the `val_events` most recent distress events.
+    """
+    bpd = BARS_PER_DAY[panel.frequency]
+    lo, hi = cfg.eval.crisis_holdout
+    test_lo, test_hi = panel.date_index(lo), panel.date_index(hi) + 1
+    fit_start = test_hi + (cfg.labels.horizon_days + cfg.train.sequence_length) * bpd
+    fit_end, val_start, val_end = split_indices(panel, cfg, panel.n_steps + cfg.eval.embargo_days * bpd)
+    if not fit_start < fit_end:
+        raise ValueError("crisis hold-out leaves no training data after the test span")
+    return [{"fold": 1, "fit_start": fit_start, "fit_end": fit_end, "val_start": val_start, "val_end": val_end,
+             "test_start": test_lo, "test_end": test_hi,
+             "fit_period": f"{panel.dates[fit_start].date()}..{panel.dates[fit_end - 1].date()}",
+             "test_period": f"{panel.dates[test_lo].date()}..{panel.dates[test_hi - 1].date()}",
+             "val_period": f"{panel.dates[val_start].date()}..{panel.dates[val_end - 1].date()}"}]
 
 
 def _fill_nan(s: np.ndarray, ref: np.ndarray) -> np.ndarray:
@@ -92,7 +118,13 @@ def _fill_nan(s: np.ndarray, ref: np.ndarray) -> np.ndarray:
 
 
 def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, folds: Optional[List[int]] = None,
-                     evaluate_test: bool = True, verbose: bool = True) -> dict:
+                     evaluate_test: bool = True, verbose: bool = True, fold_specs: Optional[List[dict]] = None,
+                     label: str = "walk_forward") -> dict:
+    """Evaluate every fold and pool the out-of-sample predictions.
+
+    `fold_specs` replaces the walk-forward schedule (used by the 2008 crisis
+    hold-out, see holdout_boundaries); `label` prefixes the output files.
+    """
     t0 = time.time()
     periods = load_or_build_graphs(panel, cfg, verbose)
     graphs = SnapshotGraphs(periods, panel.active)
@@ -106,11 +138,12 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
     fold_reports = []
     split_cache = {}
 
-    for fb in fold_boundaries(panel, cfg):
+    for fb in (fold_specs if fold_specs is not None else fold_boundaries(panel, cfg)):
         if folds and fb["fold"] not in folds:
             continue
         tag = f"fold {fb['fold']} "
-        n_train_events = sum(1 for e in panel.events if e.t + cfg.labels.horizon_days <= fb["fit_end"])
+        n_train_events = sum(1 for e in panel.events
+                             if fb["fit_start"] <= e.t and e.t + cfg.labels.horizon_days <= fb["fit_end"])
         if n_train_events < cfg.eval.min_train_events:
             if verbose:
                 print(f"\n=== {tag}SKIPPED: only {n_train_events} distress events in the fit window "
@@ -118,12 +151,13 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
             fold_reports.append({**fb, "skipped": True, "train_events": n_train_events})
             continue
         if verbose:
-            print(f"\n=== {tag}test {fb['test_period']} | fit [0,{fb['fit_end']}) val [{fb['val_start']},{fb['val_end']}) ===")
+            print(f"\n=== {tag}test {fb['test_period']} | fit [{fb['fit_start']},{fb['fit_end']}) val [{fb['val_start']},{fb['val_end']}) ===")
         # Folds whose fit/validation split is identical (no new distress between
         # them) share one trained model instead of retraining an identical one.
-        key = (fb["fit_end"], fb["val_start"], fb["val_end"])
+        key = (fb["fit_start"], fb["fit_end"], fb["val_start"], fb["val_end"])
         if key not in split_cache:
-            split_cache[key] = fit_split(panel, graphs, cfg, *key, verbose=verbose, log_prefix=tag)
+            split_cache[key] = fit_split(panel, graphs, cfg, *key[1:], verbose=verbose, log_prefix=tag,
+                                         fit_start=fb["fit_start"])
         elif verbose:
             print(f"    {tag}same fit/validation split as an earlier fold: reusing its trained models")
         res = split_cache[key]
@@ -155,7 +189,13 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
                 s = _fill_nan(scores[m], res.val_scores[m])
                 test_scores[m][:, tidx] = s.T
                 alarms[m][:, tidx] = (s >= thresholds[m]).T & panel.active[:, tidx]
-                report["test"][m] = {"auroc": safe_auc(yt[mt], s[mt]), "auprc": safe_auprc(yt[mt], s[mt])}
+                # Realised false-alarm rate on the TEST negatives. Thresholds are set to
+                # alarm_fpr on validation; if the score distribution shifts, the test rate
+                # can differ a lot, and lead times are only comparable when it does not.
+                neg = mt & (yt == 0)
+                fa = float(((s >= thresholds[m]) & neg).sum() / max(neg.sum(), 1))
+                report["test"][m] = {"auroc": safe_auc(yt[mt], s[mt]), "auprc": safe_auprc(yt[mt], s[mt]),
+                                     "false_alarm_rate": fa}
             report["test"]["positives"] = int(yt[mt].sum())
             report["test"]["bank_days"] = int(mt.sum())
             test_std[:, tidx] = std.T
@@ -165,7 +205,8 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
                       + f"  (positives={report['test']['positives']})")
         fold_reports.append(report)
 
-    results = {"config": cfg.to_dict(), "folds": fold_reports, "elapsed_s": time.time() - t0}
+    results = {"evaluation": label, "run_note": cfg.eval.run_note, "config": cfg.to_dict(),
+               "folds": fold_reports, "elapsed_s": time.time() - t0}
     if evaluate_test and eval_days.any():
         results.update(_pooled_results(panel, cfg, test_scores, alarms, eval_days))
         if verbose:
@@ -173,8 +214,8 @@ def run_walk_forward(panel: Panel, cfg: Config, out_dir: Optional[str] = None, f
     if out_dir:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
-        (out / "walk_forward_results.json").write_text(json.dumps(results, indent=1, default=float), encoding="utf-8")
-        np.savez_compressed(out / "walk_forward_predictions.npz", dates=panel.dates.values.astype("datetime64[ns]"),
+        (out / f"{label}_results.json").write_text(json.dumps(results, indent=1, default=float), encoding="utf-8")
+        np.savez_compressed(out / f"{label}_predictions.npz", dates=panel.dates.values.astype("datetime64[ns]"),
                             tickers=np.array(panel.tickers), labels=panel.labels, label_mask=panel.label_mask,
                             eval_days=eval_days, gnn_std=test_std, **{f"score_{m}": v for m, v in test_scores.items()},
                             **{f"alarm_{m}": v for m, v in alarms.items()})

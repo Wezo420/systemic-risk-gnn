@@ -156,6 +156,9 @@ def run_svb_case_study(panel: Panel, cfg: Config, out_dir: str = "outputs/svb_ca
 
     results = {
         "target": cs.target_ticker, "failure_date": cs.failure_date, "output_dir": str(out_dir),
+        "run_note": ev.run_note,
+        "graph_spec": {k: getattr(cfg.granger, k) for k in ("edge_sampling_days", "edge_window_days", "edge_lag",
+                                                            "edge_alpha", "edge_fdr", "max_parents")},
         "train_window": f"{panel.dates[0].date()}..{panel.dates[fit_end - 1].date()}",
         "eval_window": f"{eval_dates[0]}..{eval_dates[-1]}",
         "alarm_fpr": ev.alarm_fpr, "mc_passes": cfg.model.mc_passes,

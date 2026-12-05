@@ -142,6 +142,9 @@ class GrangerConfig:
     edge_alpha: float = 0.05
     edge_fdr: bool = True
     edge_window_days: int = 252        # trailing year of returns per graph
+    # Returns are summed over non-overlapping blocks of this many trading
+    # days before testing (1 = daily returns). See POSTHOC_WEEKLY_GRAPH.
+    edge_sampling_days: int = 1
     edge_recompute_days: int = 21      # graph re-estimated monthly -> dynamic snapshots
     max_parents: int = 8               # in-degree cap keeps attention interpretable
 
@@ -252,6 +255,20 @@ class EvalConfig:
     # period scored): with ~500 positive bank-days concentrated in a few
     # crises, the default network over-fits within a few epochs, so stronger
     # dropout / weight decay and a smaller network are included.
+    # Supplementary 2008 crisis hold-out (`systemic-risk crisis-2008`). The
+    # expanding walk-forward cannot test the 2007-09 crisis (too few earlier
+    # distress events to learn from), so this evaluation trains on data
+    # AFTER the crisis and tests on it: a "leave-one-crisis-out" backcast
+    # (cf. the blocked cross-validation in Bluwstein et al., 2023, JIE). It
+    # is NOT a real-time forecast: the model has seen how later crises
+    # unfolded. Window = start of the subprime turmoil (July 2007) to the
+    # NBER recession trough (June 2009); fixed before the window was scored.
+    crisis_holdout: Tuple[str, str] = ("2007-07-02", "2009-06-30")
+
+    # Free-text provenance note copied into every results file (e.g. marks a
+    # post-hoc re-run). Empty for the pre-registered evaluation.
+    run_note: str = ""
+
     tuning_grid: Tuple[dict, ...] = (
         {},
         {"model.dropout": 0.5, "train.weight_decay": 1e-2},
@@ -275,6 +292,30 @@ class CaseStudyConfig:
     attention_baseline_days: int = 60   # calm-period days used to calibrate attention statistics
     attention_z_threshold: float = 2.0
     attention_min_consecutive: int = 2
+
+
+# --------------------------------------------------------------------------- #
+# Post-hoc graph specification
+# --------------------------------------------------------------------------- #
+# The pre-registered edge test (daily returns, lag 1, BH-FDR over all
+# ~2,000 ordered pairs) turned out to be nearly empty: 85% of bank-days
+# had no Granger parent and there were no edges at all from Oct 2022 to
+# Mar 2023. This was found AFTER the test periods were scored, so any
+# re-run with a different graph is post-hoc and is reported separately
+# (results/posthoc_weekly_graph/), never in place of the original numbers.
+#
+# The alternative follows Billio et al. (2012) more closely: they test
+# monthly returns over 36-month windows at a per-pair 5% level without a
+# multiple-testing correction. Daily lead-lag between liquid bank stocks
+# is almost fully arbitraged within a day, whereas cross-stock information
+# diffusion is documented at the WEEKLY horizon (Hou, 2007, RFS). Hence:
+# weekly returns, a 156-week (3-year) window, per-pair p < 0.05, the same
+# lag order and in-degree cap. Specified once, run once.
+POSTHOC_WEEKLY_GRAPH = {
+    "granger.edge_sampling_days": 5,
+    "granger.edge_window_days": 780,
+    "granger.edge_fdr": False,
+}
 
 
 @dataclass

@@ -30,3 +30,4 @@ Thumbs.db
 # Run logs
 *.log
 !results/*.log
+!results/**/*.log

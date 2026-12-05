@@ -189,10 +189,12 @@ Write the intelligence brief now, following the structure and constraints you we
         raise RuntimeError(f"Groq API call failed after {self.cfg.max_retries} retries: {last_err}")
 
 
-def generate_case_study_brief(results: dict, cfg: Optional[GroqConfig] = None) -> str:
+def generate_case_study_brief(results: dict, cfg: Optional[GroqConfig] = None, as_of: Optional[str] = None) -> str:
     """Narrate the SVB case-study results (evaluation/svb_case_study.py) as an intelligence brief.
 
-    Uses the GNN's alarm day if there was one, otherwise the last evaluated day.
+    `as_of` picks the trajectory date to narrate; by default the last evaluated
+    day (the day before the failure), which is the most informative and does
+    not depend on how the alarm threshold happened to be calibrated.
     """
     import pandas as pd
     from pathlib import Path
@@ -202,8 +204,7 @@ def generate_case_study_brief(results: dict, cfg: Optional[GroqConfig] = None) -
     cfg = cfg or EXTRAS_CONFIG.groq
     traj_path = Path(results.get("output_dir", "outputs/svb_case_study")) / "svb_trajectory.csv"
     traj = pd.read_csv(traj_path)
-    gnn = results["models"]["gnn"]
-    day = gnn["sustained_alarm_start"] or str(traj["date"].iloc[-1])
+    day = as_of or str(traj["date"].iloc[-1])
     row = traj[traj["date"] == day].iloc[0]
     att = results["attention_shift"]
     neighbors = [ContagionNeighbor(t, float(w)) for t, w in att.get("top_parents_at_shift", [])]
@@ -217,13 +218,9 @@ def generate_case_study_brief(results: dict, cfg: Optional[GroqConfig] = None) -
         ci_lower=float(row["p_q05"]), ci_upper=float(row["p_q95"]), ci_level=0.90,
         top_neighbors=neighbors, key_feature_deltas=deltas)
     brief = GroqXAIAgent(cfg).generate_brief(brief_input)
-    return (f"# Intelligence brief: {brief.ticker} as of {brief.as_of_date}
-
-"
-            f"Risk {brief.risk_probability_pct}% (90% interval {brief.confidence_interval})
-
-{brief.brief_text}
-")
+    return (f"# Intelligence brief: {brief.ticker} as of {brief.as_of_date}\n\n"
+            f"Risk {brief.risk_probability_pct}% (90% interval {brief.confidence_interval})\n\n"
+            f"{brief.brief_text}\n")
 
 
 if __name__ == "__main__":

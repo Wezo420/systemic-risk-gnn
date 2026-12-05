@@ -46,6 +46,8 @@ def load_or_build_graphs(panel: Panel, cfg: Config, verbose: bool = True) -> Lis
     key = json.dumps({"dates": [str(panel.dates[0]), str(panel.dates[-1]), panel.n_steps], "tickers": panel.tickers,
                       "lag": g.edge_lag, "alpha": g.edge_alpha, "fdr": g.edge_fdr, "win": g.edge_window_days,
                       "stride": g.edge_recompute_days, "maxp": g.max_parents}, sort_keys=True)
+    if g.edge_sampling_days != 1:     # keeps the cache key of the original daily spec unchanged
+        key += f"|sampling={g.edge_sampling_days}"
     digest = hashlib.sha256(key.encode()).hexdigest()[:16]
     path = Path(cfg.data.cache_dir) / f"graphs_{digest}.npz"
     if path.exists():
@@ -86,10 +88,15 @@ def apply_overrides(cfg: Config, overrides: dict) -> Config:
 
 
 def fit_split(panel: Panel, graphs: SnapshotGraphs, cfg: Config, fit_end: int, val_start: int, val_end: int,
-              verbose: bool = True, log_prefix: str = "", mc_passes: Optional[int] = None) -> SplitResult:
-    """Granger screen + features + nested selection over cfg.eval.tuning_grid + baselines, for one split."""
+              verbose: bool = True, log_prefix: str = "", mc_passes: Optional[int] = None,
+              fit_start: int = 0) -> SplitResult:
+    """Granger screen + features + nested selection over cfg.eval.tuning_grid + baselines, for one split.
+
+    The fit window is [fit_start, fit_end). fit_start > 0 is only used by
+    the 2008 crisis hold-out, whose training data lies after the test span.
+    """
     seq = cfg.train.sequence_length
-    fit_slice = slice(0, fit_end)
+    fit_slice = slice(fit_start, fit_end)
 
     # 1. Granger feature screen on the fit window only.
     selected, report = screen_features(panel.pillars, panel.feature_names, panel.distress_proxy, fit_slice, cfg.granger)
@@ -103,7 +110,7 @@ def fit_split(panel: Panel, graphs: SnapshotGraphs, cfg: Config, fit_end: int, v
 
     # 3. GNN: train every candidate on the fit window, keep the one with the
     #    best validation AUPRC (test data is never looked at here).
-    train_ends = window_ends(0, fit_end, seq)
+    train_ends = window_ends(fit_start, fit_end, seq)
     val_ends = window_ends(val_start, val_end, seq)
     grid = cfg.eval.tuning_grid or ({},)
     best, best_params, tuning = None, {}, []

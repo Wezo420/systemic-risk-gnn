@@ -69,3 +69,47 @@ def test_case_study_runs_on_synthetic_failure(panel, cfg, tmp_path, monkeypatch)
     assert res["attention_shift"]["rule"] in {"concentration", "neighbor_share"}
     for f in ("svb_results.json", "svb_trajectory.csv", "svb_trajectory.png"):
         assert (tmp_path / "cs" / f).exists()
+
+
+def test_crisis_holdout_trains_after_test_with_purge(panel, cfg, tmp_path, monkeypatch):
+    """2008-style hold-out: test span first, training strictly after it with a purge gap."""
+    from systemic_risk.evaluation.walk_forward import holdout_boundaries
+    monkeypatch.setattr(cfg.data, "cache_dir", str(tmp_path))
+    _small(cfg, panel)
+    d = panel.dates
+    cfg.eval.crisis_holdout = (str(d[400].date()), str(d[560].date()))   # synthetic event at t=488
+    (fb,) = holdout_boundaries(panel, cfg)
+    h, seq = cfg.labels.horizon_days, cfg.train.sequence_length
+    assert fb["test_end"] + h + seq <= fb["fit_start"]      # no training input/label touches the test span
+    assert fb["fit_start"] < fb["fit_end"] and fb["fit_end"] + h <= fb["val_start"]
+    assert fb["val_end"] <= panel.n_steps
+    res = run_walk_forward(panel, cfg, out_dir=str(tmp_path / "h"), fold_specs=[fb], label="crisis_2008",
+                           verbose=False)
+    assert res["evaluation"] == "crisis_2008" and not res["folds"][0].get("skipped")
+    assert 0.0 <= res["pooled"]["auroc"]["gnn"]["point"] <= 1.0
+    assert (tmp_path / "h" / "crisis_2008_results.json").exists()
+    z = np.load(tmp_path / "h" / "crisis_2008_predictions.npz")
+    assert z["eval_days"][400:561].all() and not z["eval_days"][561:].any()
+
+
+def test_posthoc_flag_redirects_output_and_labels_run():
+    from systemic_risk import cli
+    seen = {}
+    def fake(args):
+        cfg = cli.get_config()
+        cli._apply_overrides(cfg, args)
+        seen.update(out=args.out, note=cfg.eval.run_note, s=cfg.granger.edge_sampling_days)
+    cli_args = ["walk-forward", "--posthoc-weekly-graph"]
+    import argparse
+    orig = argparse.ArgumentParser.parse_args
+    def patched(self, argv=None, ns=None):
+        a = orig(self, argv, ns)
+        a.func = fake
+        return a
+    argparse.ArgumentParser.parse_args = patched
+    try:
+        cli.main(cli_args)
+    finally:
+        argparse.ArgumentParser.parse_args = orig
+    assert seen["s"] == 5 and seen["note"].startswith("POST-HOC")
+    assert "posthoc_weekly_graph" in seen["out"].replace("\\", "/")
